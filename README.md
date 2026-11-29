@@ -14,9 +14,15 @@ Draw DFAs, NFAs, pushdown automata and Turing machines, write context-free gramm
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-165_passing-34d399)
 ![No backend](https://img.shields.io/badge/backend-none-67e8f9)
+![License: MIT](https://img.shields.io/badge/license-MIT-a78bfa)
 
-<img src="docs/screenshot-home.jpg" alt="The Automata Lab home page: the headline One workspace, five rulebooks, an animated automaton reading aab, and a yellow banner linking to five interactive lessons" width="100%">
+<img src="docs/screenshot-home.jpg" alt="The Automata Lab home page: the headline One workspace, five rulebooks, an animated automaton reading aab, and a yellow banner linking to ten interactive lessons, from DFAs to P vs NP" width="100%">
 
+</div>
+
+<div align="center">
+<img src="docs/demo.gif" alt="A 20-second tour: a DFA runs the string abab, lesson 7's diagonal table gets flipped into the machine D, and the NP reduction lab finds a 3-clique in the graph built from a formula" width="100%">
+<br><sub>Twenty seconds of it: run a DFA, flip the diagonal in lesson 7, find a clique in the NP reduction lab.</sub>
 </div>
 
 ## Where to start
@@ -47,10 +53,12 @@ Draw DFAs, NFAs, pushdown automata and Turing machines, write context-free gramm
 
 Your progress is saved in the browser. A lesson you leave halfway reopens on the step you still have to do. A lesson you've finished opens with every step unlocked, so you can jump back to any part of it.
 
-<div align="center">
-<img src="docs/screenshot-lesson.jpg" alt="Lesson 2, One letter, two arrows: an NFA for strings ending in ab with two states lit after typing a b" width="100%">
-<br><sub>Lesson 2: press <b>a</b> and <b>b</b> and watch the NFA's copies split and die.</sub>
-</div>
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshot-lesson.jpg" alt="Lesson 2, One letter, two arrows: an NFA for strings ending in ab with two states lit after typing a b"><br><sub>Lesson 2: press <b>a</b> and <b>b</b> and watch the NFA's copies split and die.</sub></td>
+<td width="50%"><img src="docs/screenshot-diagonal.jpg" alt="Lesson 7, Flip the diagonal: a table of four machines on four descriptions, with the diagonal highlighted and the row for D filled in with its opposite"><br><sub>Lesson 7: build D by flipping the diagonal, then watch it contradict itself.</sub></td>
+</tr>
+</table>
 
 ## 🧰 Five workspaces, one window
 
@@ -98,6 +106,10 @@ The first time you open a DFA, NFA, PDA or TM tab, a three-step tour dims the pa
 <tr>
 <td width="50%"><img src="docs/screenshot-practice.jpg" alt="A practice exercise showing the shortest string the machine gets wrong"><br><sub>Practice names the shortest string you get wrong.</sub></td>
 <td width="50%"><img src="docs/screenshot-pumping.jpg" alt="The pumping lemma game splitting aaaabbbb"><br><sub>The pumping lemma as a two-player game.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshot-deciders.jpg" alt="The EQ_DFA decider building the symmetric-difference DFA C and marking its reachable states round by round"><br><sub>EQ<sub>DFA</sub>: build C, then mark its states round by round.</sub></td>
+<td><img src="docs/screenshot-np-lab.jpg" alt="The NP reduction lab: a formula with four clauses turned into a CLIQUE graph, with a 4-clique found and highlighted"><br><sub>3SAT → CLIQUE: the lab found a 4-clique and reads the assignment back.</sub></td>
 </tr>
 </table>
 
@@ -223,6 +235,10 @@ flowchart LR
 ```
 
 </details>
+
+## License
+
+[MIT](LICENSE). Use it, fork it, or share it with your class.
 
 ---
 
