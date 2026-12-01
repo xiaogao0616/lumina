@@ -130,7 +130,7 @@ export function runPda(states: PdaState[], transitions: PdaTransition[], input: 
     const { stateId, stack, consumed } = node.step
     if (consumed === chars.length && accepting.get(stateId)) {
       const steps = pathOf(node)
-      return { status: 'accepted', truncated: false, steps, message: `${consumed === 0 ? 'The empty string' : `All ${consumed} characters`} reach accepting state ${labels.get(stateId)} in ${steps.length - 1} move${steps.length === 2 ? '' : 's'}, with ${stack ? `stack ${stack}` : 'an empty stack'}.` }
+      return { status: 'accepted', truncated: false, steps, message: `${consumed === 0 ? 'The empty string reaches' : `After all ${consumed} characters, the machine reaches`} accepting state ${labels.get(stateId)} in ${steps.length - 1} move${steps.length === 2 ? '' : 's'}, with ${stack ? `stack ${stack}` : 'an empty stack'}.` }
     }
     if (consumed > furthest.step.consumed || (consumed === furthest.step.consumed && node.step.stack.length >= furthest.step.stack.length)) furthest = node
     for (const move of prepared.outgoing.get(stateId) ?? []) {

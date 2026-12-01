@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, CircleCheck, CircleX, Check, X, Zap } from 'lucide-react'
 import { ThemeToggle } from './theme-toggle'
 import { graphToSvg, type StateHighlight } from '../lib/graph-svg'
@@ -105,11 +105,25 @@ export function Diagram({ graph, current, highlight, activeEdges, onPick, label 
   }, [highlight, currentKey])
   const edgeKey = (activeEdges ?? []).join(',')
   const svg = useMemo(() => graphToSvg(graph, '', undefined, { themed: true, highlight: marks, activeEdges: edgeKey ? edgeKey.split(',') : [] }), [graph, marks, edgeKey])
-  return <div className={`lesson-diagram ${onPick ? 'is-pickable' : ''}`} role="img" aria-label={label}
-    onClick={event => {
-      const target = (event.target as Element).closest('[data-state]')
-      if (target && onPick) onPick(target.getAttribute('data-state')!)
-    }} dangerouslySetInnerHTML={{ __html: svg }} />
+  // When states can be picked, each one becomes a focusable button, so the step also works from the keyboard.
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!onPick || !ref.current) return
+    for (const element of Array.from(ref.current.querySelectorAll<SVGGElement>('[data-state]'))) {
+      const id = element.getAttribute('data-state')!
+      element.setAttribute('tabindex', '0')
+      element.setAttribute('role', 'button')
+      element.setAttribute('aria-label', `State ${labelOf(graph, id)}`)
+    }
+  }, [svg, onPick, graph])
+  const pick = (target: EventTarget) => {
+    const state = (target as Element).closest('[data-state]')
+    if (state && onPick) onPick(state.getAttribute('data-state')!)
+  }
+  return <div ref={ref} className={`lesson-diagram ${onPick ? 'is-pickable' : ''}`} role={onPick ? 'group' : 'img'} aria-label={label}
+    onClick={event => pick(event.target)}
+    onKeyDown={event => { if (onPick && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); pick(event.target) } }}
+    dangerouslySetInnerHTML={{ __html: svg }} />
 }
 
 export function Keys({ onPress, chars = ['a', 'b'], disabled }: { onPress: (char: string) => void; chars?: string[]; disabled?: boolean }) {

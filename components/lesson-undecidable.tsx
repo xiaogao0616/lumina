@@ -101,7 +101,7 @@ function StepComplement({ onSolved }: StepProps) {
     ]} />
     {picked && (picked === 'not'
       ? <Feedback ok>Yes. If the complement were recognizable too, Theorem 4.22 would make A<sub>TM</sub> decidable. So the complement of A<sub>TM</sub> is <b>not even Turing-recognizable</b> (Corollary 4.23).</Feedback>
-      : <Feedback ok={false}>{picked === 'decidable' ? 'If the complement were decidable, so would A_TM be: just flip the answer.' : 'If it were recognizable, A_TM would be both recognizable and co-recognizable. What would Theorem 4.22 then say?'}</Feedback>)}
+      : <Feedback ok={false}>{picked === 'decidable' ? <>If the complement were decidable, so would A<sub>TM</sub> be: just flip the answer.</> : <>If it were recognizable, A<sub>TM</sub> would be both recognizable and co-recognizable. What would Theorem 4.22 then say?</>}</Feedback>)}
   </>
 }
 

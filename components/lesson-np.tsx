@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ArrowRight, Check, X } from 'lucide-react'
 import { Choices, Feedback, Learned, LessonShell, type LessonStep, type StepProps } from './lesson-kit'
 import { NpGraphView } from './np-graph'
@@ -150,12 +150,12 @@ function StepComplete({ onSolved, solved }: StepProps) {
 
 type Bin = 'p' | 'npc' | 'hard'
 const BINS: { value: Bin; label: string }[] = [{ value: 'p', label: 'in P' }, { value: 'npc', label: 'NP-complete' }, { value: 'hard', label: 'NP-hard, not in NP' }]
-const PROBLEMS: { name: string; bin: Bin; why: string }[] = [
+const PROBLEMS: { name: string; bin: Bin; why: ReactNode }[] = [
   { name: 'PATH', bin: 'p', why: 'The marking algorithm runs in polynomial time (Theorem 7.14).' },
   { name: '3SAT', bin: 'npc', why: 'Cook–Levin, then the reduction from SAT (Corollary 7.42).' },
   { name: 'RELPRIME', bin: 'p', why: 'The Euclidean algorithm from lesson 9 (Theorem 7.15).' },
   { name: 'VERTEX-COVER', bin: 'npc', why: 'In NP, and 3SAT reduces to it (Theorem 7.44). Try it in the lab.' },
-  { name: 'HALT_TM', bin: 'hard', why: 'Undecidable, so not in NP. But 3SAT ≤p HALT_TM: map φ to a machine that tries every setting and loops forever if none works.' },
+  { name: 'HALT_TM', bin: 'hard', why: <>Undecidable, so not in NP. But 3SAT ≤<sub>p</sub> HALT<sub>TM</sub>: map φ to a machine that tries every setting and loops forever if none works.</> },
 ]
 
 function StepMap({ onSolved }: StepProps) {

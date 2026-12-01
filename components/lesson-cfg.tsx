@@ -132,7 +132,7 @@ function StepDone() {
       <>Grammars can match and nest, so they generate languages like <b>aⁿbⁿ</b> that are <b>not regular</b>. Every regular language is context-free too.</>,
       <>The machine that matches grammars is the <b>pushdown automaton</b>: an NFA plus a stack to remember what still needs matching.</>,
     ]} />
-    <p>That’s the end of the lessons for now. Turing machines come later.</p>
+    <p>That’s the end of the first part. Next come Turing machines, and the questions no machine can answer.</p>
     <div className="lesson-next">
       <Link className="secondary-button" href="/cfg">Open the CFG workspace <ArrowRight size={14} aria-hidden="true" /></Link>
       <Link className="secondary-button" href="/pda">Try a pushdown automaton</Link>

@@ -16,9 +16,11 @@ test('parseCnf reads Unicode and ASCII', () => {
   assert.deepEqual(a, b)
   assert.deepEqual(parse('x1 v x2').variables, ['x1', 'x2'])
   assert.equal(formulaText(parse('¬¬x')), '(x)')
+  assert.equal(formulaText(parse('((x ∨ y)) ∧ (z)')), '(x ∨ y) ∧ (z)')
 })
 
 test('parseCnf explains mistakes', () => {
+  assert.match(parseCnf('(x and y)').message, /join literals with ∨/)
   for (const bad of ['', '(x ∨ y ∨ z ∨ w)', '(x ∨ ) ∧ y', '(x ∧ y', '(1 ∨ x)', '(x) ∧ ', 'a∧b∧c∧d∧e∧f∧g']) assert.equal(parseCnf(bad).ok, false, bad)
 })
 

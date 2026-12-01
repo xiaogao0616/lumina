@@ -110,7 +110,11 @@ export function WorkspaceTour({ kind, onClose }: { kind: TourKind; onClose: () =
     window.addEventListener('resize', measure)
     return () => { window.clearInterval(timer); window.removeEventListener('resize', measure) }
   }, [current, measure])
-  useEffect(() => { nextRef.current?.focus({ preventScroll: true }) }, [step])
+  // The card stays hidden until it has been placed, and a hidden button can't take focus, so wait for that.
+  const placed = !!placement
+  useEffect(() => {
+    if (placed) nextRef.current?.focus({ preventScroll: true })
+  }, [step, placed])
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
