@@ -28,12 +28,22 @@ export function parseCnf(text: string): { ok: true; formula: Formula } | { ok: f
     .replace(/∧|&&?|\^|\band\b/gi, ' ∧ ')
     .replace(/∨|\|\|?|\bor\b/gi, ' ∨ ')
     .replace(/¬|~|!|\bnot\b/gi, ' ¬')
+  // ∧ inside a pair of brackets means the clause was written as a conjunction, which isn't CNF.
+  let depth = 0
+  for (const char of normalized) {
+    if (char === '(') depth++
+    else if (char === ')') depth--
+    else if (char === '∧' && depth > 0) return { ok: false, message: 'Inside a clause’s brackets, join literals with ∨. Put ∧ only between clauses, like (x ∨ y) ∧ (¬x ∨ z).' }
+    if (depth < 0) break
+  }
   const parts = normalized.split('∧').map(part => part.trim().replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')'))
   if (parts.some(part => part === '')) return { ok: false, message: 'There is an ∧ with no clause next to it.' }
   const clauses: Clause[] = []
   for (const part of parts) {
-    const inner = part.replace(/^\(\s*/, '').replace(/\s*\)$/, '')
-    if (/[()]/.test(inner) || part.startsWith('(') !== part.endsWith(')')) return { ok: false, message: `Check the brackets in “${part}”. Write each clause as (a ∨ b ∨ c).` }
+    // Extra brackets around a whole clause, like ((x ∨ y)), are harmless.
+    let inner = part
+    while (inner.startsWith('(') && inner.endsWith(')')) inner = inner.slice(1, -1).trim()
+    if (/[()]/.test(inner)) return { ok: false, message: `Check the brackets in “${part}”. Write each clause as (a ∨ b ∨ c).` }
     // A lone "v" between two literals also means ∨.
     const pieces = inner.split(/∨|\s+v\s+/).map(piece => piece.trim())
     if (pieces.some(piece => piece === '')) return { ok: false, message: `“${part}” has an ∨ with no literal next to it.` }

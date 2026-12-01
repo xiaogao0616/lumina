@@ -70,7 +70,7 @@ function StepBigO({ onSolved, solved }: StepProps) {
     {(first === 'n3' || solved) && <>
       <p className="lesson-task">A two-tape machine decides {'{'} 0<sup>k</sup>1<sup>k</sup> {'}'} in O(n): copy the 0s to the second tape, then match them against the 1s. What does Sipser’s Theorem 7.8 promise about a <b>single-tape</b> machine for any O(t(n)) multitape one?</p>
       <Choices picked={second} answer="square" onPick={value => { setSecond(value); if (value === 'square') onSolved() }} options={[
-        { value: 'same', label: 'Also O(t(n))' }, { value: 'square', label: 'O(t(n)²)' }, { value: 'exp', label: 'O(2^t(n))' },
+        { value: 'same', label: 'Also O(t(n))' }, { value: 'square', label: 'O(t(n)²)' }, { value: 'exp', label: <>O(2<sup>t(n)</sup>)</> },
       ]} />
       {second && (second === 'square'
         ? <Feedback ok>Right. Switching between reasonable models costs at most a <b>polynomial</b> factor, here a square. So “runs in polynomial time” doesn’t depend on which deterministic model you pick.</Feedback>

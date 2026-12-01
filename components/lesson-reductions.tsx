@@ -8,7 +8,7 @@ import { Choices, Feedback, Learned, LessonShell, PredictList, type LessonStep, 
 /**
  * Lesson 8: reductions (Sipser 5.1 to 5.3). The learner turns a decider for HALT_TM into a decider
  * for A_TM, learns which way a reduction carries undecidability, builds the mapping reduction
- * A_TM ≤m HALT_TM by choosing what M′ does in each case, reduces A_TM to E_TM, and sorts
+ * A_TM ≤m HALT_TM by choosing what M′ does in each case, reduces A_TM to E_TM (with the answer flipped), and sorts
  * properties with Rice's theorem.
  */
 
@@ -49,13 +49,13 @@ function StepDirection({ onSolved, solved }: StepProps) {
   return <>
     <p>A <b>mapping reduction</b> A ≤<sub>m</sub> B is a computable function f with <b>w ∈ A exactly when f(w) ∈ B</b>. It turns every question about A into a question about B with the same answer.</p>
     <p>So a decider for B gives a decider for A: compute f(w), then ask B. In short, <b>B easy ⇒ A easy</b>, and turned around, <b>A hard ⇒ B hard</b>.</p>
-    <p className="lesson-task">You know A<sub>TM</sub> is undecidable and want to prove E<sub>TM</sub> undecidable too. Which reduction do you need?</p>
+    <p className="lesson-task">You know A<sub>TM</sub> is undecidable and want to prove HALT<sub>TM</sub> undecidable too. Which reduction do you need?</p>
     <Choices picked={first} answer="to" onPick={setFirst} options={[
-      { value: 'to', label: <>A<sub>TM</sub> ≤<sub>m</sub> E<sub>TM</sub></> }, { value: 'from', label: <>E<sub>TM</sub> ≤<sub>m</sub> A<sub>TM</sub></> },
+      { value: 'to', label: <>A<sub>TM</sub> ≤<sub>m</sub> HALT<sub>TM</sub></> }, { value: 'from', label: <>HALT<sub>TM</sub> ≤<sub>m</sub> A<sub>TM</sub></> },
     ]} />
     {first && (first === 'to'
-      ? <Feedback ok>Yes. Reduce the <b>known hard</b> problem <b>to</b> the new one. If E<sub>TM</sub> were decidable, A<sub>TM</sub> would be too.</Feedback>
-      : <Feedback ok={false}>That shows E<sub>TM</sub> is no harder than A<sub>TM</sub>. An undecidable problem can be “no harder” than another undecidable one, so this proves nothing.</Feedback>)}
+      ? <Feedback ok>Yes. Reduce the <b>known hard</b> problem <b>to</b> the new one. If HALT<sub>TM</sub> were decidable, A<sub>TM</sub> would be too. You’ll build this exact reduction in the next step.</Feedback>
+      : <Feedback ok={false}>That shows HALT<sub>TM</sub> is no harder than A<sub>TM</sub>. An undecidable problem can be “no harder” than another undecidable one, so this proves nothing.</Feedback>)}
     {(first === 'to' || solved) && <>
       <p className="lesson-task">Someone shows X ≤<sub>m</sub> A<sub>TM</sub>. What does that tell you about X?</p>
       <Choices picked={second} answer="recognizable" onPick={value => { setSecond(value); if (value === 'recognizable') onSolved() }} options={[
@@ -63,7 +63,7 @@ function StepDirection({ onSolved, solved }: StepProps) {
       ]} />
       {second && (second === 'recognizable'
         ? <Feedback ok>Right. A<sub>TM</sub> is recognizable, and “easy” flows backwards along ≤: compute f(w) and run the universal machine on it. So <b>X is recognizable</b> (Theorem 5.28). It says nothing about X being hard.</Feedback>
-        : <Feedback ok={false}>{second === 'undecidable' ? 'The arrow points the wrong way for that. Hardness flows from left to right, X sits on the left.' : 'A_TM isn’t decidable, so there’s no decider to borrow.'} What do we know A<sub>TM</sub> <b>is</b>?</Feedback>)}
+        : <Feedback ok={false}>{second === 'undecidable' ? 'The arrow points the wrong way for that. Hardness flows from left to right, X sits on the left.' : <>A<sub>TM</sub> isn’t decidable, so there’s no decider to borrow.</>} What do we know A<sub>TM</sub> <b>is</b>?</Feedback>)}
     </>}
   </>
 }
@@ -123,7 +123,7 @@ function StepEmpty({ onSolved, solved }: StepProps) {
         { value: 'empty', label: '∅' }, { value: 'w', label: '{ w }' }, { value: 'all', label: 'Σ*' },
       ]} />
       {not && (not === 'empty'
-        ? <Feedback ok>So L(M₁) is empty <b>exactly when</b> M does not accept w. A decider for E<sub>TM</sub>, run on ⟨M₁⟩ with its answer flipped, would decide A<sub>TM</sub>. So <b>E<sub>TM</sub> is undecidable</b> (Theorem 5.2).</Feedback>
+        ? <Feedback ok>So L(M₁) is empty <b>exactly when</b> M does not accept w. A decider for E<sub>TM</sub>, run on ⟨M₁⟩ with its answer flipped, would decide A<sub>TM</sub>. So <b>E<sub>TM</sub> is undecidable</b> (Theorem 5.2). Notice the flip: this is not a mapping reduction A<sub>TM</sub> ≤<sub>m</sub> E<sub>TM</sub>, it maps A<sub>TM</sub> to the <b>complement</b> of E<sub>TM</sub>. In fact A<sub>TM</sub> ≤<sub>m</sub> E<sub>TM</sub> is impossible (Sipser, Exercise 5.5).</Feedback>
         : <Feedback ok={false}>M₁ accepts w only if M accepts w, and M doesn’t.</Feedback>)}
     </>}
   </>

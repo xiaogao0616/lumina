@@ -799,7 +799,7 @@ button, input, textarea { font: inherit; }
 .coach-close { position: absolute; top: 10px; right: 10px; }
 .coach-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
 .coach-buttons { display: flex; gap: 8px; margin-left: auto; }
-.coach-buttons .modal-button { display: inline-flex; align-items: center; gap: 6px; }
+.coach-buttons .modal-button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .coach-card p.coach-learn { margin-top: 12px; font-size: var(--fs-small); }
 .coach-learn a { color: var(--link); font-weight: 700; }
 /* The pointer: a square turned 45°, showing two inked edges toward the target. */

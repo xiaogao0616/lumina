@@ -37,6 +37,8 @@
 .lesson-diagram svg { width: 100%; max-width: 620px; height: auto; max-height: 300px; }
 .lesson-diagram.is-pickable [data-state] { cursor: pointer; }
 .lesson-diagram.is-pickable [data-state]:hover circle:first-of-type { stroke-width: 3; }
+.lesson-diagram.is-pickable [data-state]:focus { outline: none; }
+.lesson-diagram.is-pickable [data-state]:focus-visible circle:first-of-type { stroke: var(--link); stroke-width: 4; }
 
 .lesson-choices { display: flex; flex-wrap: wrap; gap: 10px; }
 .lesson-choice, .lesson-chip, .lesson-predict-row button { height: 38px; padding: 0 14px; border: var(--bw) solid var(--line); border-radius: var(--radius-md); background: var(--raised); color: var(--text); font: 700 14px var(--font-mono), monospace; cursor: pointer; box-shadow: var(--hard-sm); transition: transform .1s, box-shadow .1s; }
@@ -79,6 +81,9 @@
 .lesson-next a { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; text-decoration: none; }
 .lesson-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; padding-top: 14px; border-top: 1.5px dashed var(--border-soft); }
 .lesson-nav button { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px; }
+/* The last step's "Next: <lesson title>" link can be long: let it wrap instead of widening the page. */
+.lesson-nav a { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; min-height: 40px; height: auto; padding: 6px 16px; white-space: normal; text-align: left; line-height: 1.3; }
+.lesson-nav a svg { flex-shrink: 0; }
 
 @media (max-width: 600px) {
   .lesson-main { padding: 20px 16px 64px; }

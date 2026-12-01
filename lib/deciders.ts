@@ -33,9 +33,9 @@ const labelOf = (graph: AutomatonGraph, id: string) => graph.states.find(state =
 export function dfaProblem(graph: AutomatonGraph): string | null {
   const starts = startOf(graph)
   if (starts.length !== 1) return starts.length ? 'The machine has more than one start state.' : 'The machine has no start state.'
-  if (countEpsilonEdges(graph)) return 'This machine has ε-moves, so it is an NFA, not a DFA. Use A_NFA for it.'
+  if (countEpsilonEdges(graph)) return 'This machine has ε-moves, so it is an NFA, not a DFA. Use the A-NFA decider for it.'
   const conflict = symbolConflicts(graph)[0]
-  if (conflict) return `State ${conflict.sourceLabel} has two arrows for ${conflict.symbol}, so it is an NFA, not a DFA. Use A_NFA for it.`
+  if (conflict) return `State ${conflict.sourceLabel} has two arrows for ${conflict.symbol}, so it is an NFA, not a DFA. Use the A-NFA decider for it.`
   return null
 }
 

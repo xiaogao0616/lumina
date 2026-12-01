@@ -15,11 +15,18 @@ const COUNTED_HOST = 'xiaogao0616.github.io'
 type GoatCounter = { no_onload?: boolean; count?: (vars: { path: string }) => void }
 declare global { interface Window { goatcounter?: GoatCounter } }
 
+// Each path is counted once per visit. Switching workspace tabs rewrites the address (see AutomataWorkspace),
+// and that shouldn't send a page view, or a burst of them, every time.
+const counted = new Set<string>()
+
 export function Analytics() {
   const pathname = usePathname()
   useEffect(() => {
     if (!GOATCOUNTER_CODE || window.location.hostname !== COUNTED_HOST) return
-    const count = () => window.goatcounter?.count?.({ path: window.location.pathname })
+    const path = window.location.pathname
+    if (counted.has(path)) return
+    counted.add(path)
+    const count = () => window.goatcounter?.count?.({ path })
     if (document.getElementById('goatcounter-script')) { count(); return }
     window.goatcounter = { ...window.goatcounter, no_onload: true }
     const script = document.createElement('script')

@@ -156,7 +156,7 @@ export function runTm(states: TmState[], transitions: TmTransition[], input: str
     if (!move) return result('rejected', `Halted after ${plural(moves)}: ${labels.get(stateId)} has no rule for ${symbol}, so the machine rejects.`, moves)
     if (moves >= maxSteps) return result('undecided', `No verdict after ${maxSteps.toLocaleString('en-US')} moves. The machine may run forever, or just need longer.`, moves)
     const key = `${stateId}|${head}|${trimBlanks(tape)}`
-    if (seen.has(key)) return result('loops', `Loops forever: after ${plural(moves)} the machine is back in a configuration it was already in, so it never halts.`, moves)
+    if (seen.has(key)) return result('loops', `After ${plural(moves)} the machine is back in a configuration it was already in, so it never halts.`, moves)
     seen.add(key)
     tape[head] = move.rule.write
     head = move.rule.move === 'R' ? head + 1 : Math.max(0, head - 1)

@@ -983,14 +983,22 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
     const centers = nodes.map(node => ({ x: node.position.x + 37, y: node.position.y + 37 }))
     const middle = screenToFlowPosition({ x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 })
     const gap = 150
-    let spot = flowToScreenPosition(middle)
+    // If the visible canvas is full, fall back to the on-screen spot farthest from every state, so
+    // states added one after another never land exactly on top of each other.
+    const clearance = (point: { x: number; y: number }) => Math.min(Infinity, ...centers.map(center => Math.hypot(center.x - point.x, center.y - point.y)))
+    let spot = flowToScreenPosition(middle), best = -1
     search: for (let ring = 0; ring < 8; ring++) {
       for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue
-        const candidate = { x: middle.x + dx * gap, y: middle.y + dy * gap * 0.8 }
-        const onScreen = flowToScreenPosition(candidate)
-        const visible = onScreen.x > bounds.left + 40 && onScreen.x < bounds.right - 40 && onScreen.y > bounds.top + 40 && onScreen.y < bounds.bottom - 40
-        if (visible && centers.every(center => Math.hypot(center.x - candidate.x, center.y - candidate.y) > gap * 0.75)) { spot = onScreen; break search }
+        for (const step of [gap, gap / 2]) {
+          const candidate = { x: middle.x + dx * step, y: middle.y + dy * step * 0.8 }
+          const onScreen = flowToScreenPosition(candidate)
+          const visible = onScreen.x > bounds.left + 40 && onScreen.x < bounds.right - 40 && onScreen.y > bounds.top + 40 && onScreen.y < bounds.bottom - 40
+          if (!visible) continue
+          const room = clearance(candidate)
+          if (room > gap * 0.75) { spot = onScreen; break search }
+          if (room > best) { best = room; spot = onScreen }
+        }
       }
     }
     addStateAt(categoryId, spot)
@@ -1346,8 +1354,8 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
     if (!confirmDfaReady()) return
     setTestPanelOpen(true)
     testInputRef.current?.focus()
-    if (testString) runAnimatedTest()
-  }, [isDfa, confirmDfaReady, testString, runAnimatedTest])
+    runAnimatedTest()
+  }, [isDfa, confirmDfaReady, runAnimatedTest])
   // Same gate as Run test, but skips the walk straight to the result — an NFA with a lot of
   // branching can take a while to animate through every attempt, so this is the escape hatch.
   const onRunTestInstantClick = useCallback(() => {
@@ -1356,8 +1364,8 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
     if (!confirmDfaReady()) return
     setTestPanelOpen(true)
     testInputRef.current?.focus()
-    if (testString) runTest()
-  }, [isDfa, confirmDfaReady, testString])
+    runTest()
+  }, [isDfa, confirmDfaReady, runTest])
 
   // Declared symbols can outnumber the ones actually placed on a transition; this is the subset a
   // random string or an accepted example should draw from.
@@ -1416,7 +1424,7 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
   const diagnosticTone = isDfa ? (isStandardDfa ? 'is-good' : 'is-bad') : isTm && tmClashes.length ? 'is-bad' : ''
   const saveFailed = storageBlocked || saveStatus.startsWith('Could not')
   const testHint = isDfa
-    ? (isStandardDfa ? 'Type a string, then press Enter or Run animated.' : 'Tests run once this is a complete DFA. Press Run or Validate DFA to see what is missing.')
+    ? (isStandardDfa ? 'Type a string, then press Enter or Run animated. Leave blank to test ε.' : 'Tests run once this is a complete DFA. Press Run or Validate DFA to see what is missing.')
     : isPda ? 'Press Enter or Run animated to watch the stack move by move. Leave blank to test ε.'
     : isTm ? 'Press Enter or Run animated to watch the head move over the tape. Leave blank to test ε.'
     : 'Press Enter or Run animated. Leave blank to test ε.'
@@ -1619,7 +1627,10 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
           {isDfa && <span className={`stat-pill ${testPassed ? 'is-good' : ''}`} title="Whether Validate DFA has confirmed this is a standard DFA since it last changed — not whether a particular test string was accepted">Validated <b>{testPassed ? 'Yes' : 'No'}</b></span>}
         </div>
         <div className="toolbar-actions">{selectedStart && <button className="tool-button" type="button" onClick={toggleStartAccepting} aria-pressed={!!selectedStart.data.accepting}>◎ <span>{selectedStart.data.accepting ? 'Start accepts' : 'Start rejects ε'}</span></button>}</div>
-      </div><div className="flow-wrap" ref={reactFlowWrapper} onDrop={onDrop} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onMouseMove={onPaneMouseMove}>{reshapeTick > 0 && <div key={reshapeTick} className="reshape-flash" aria-hidden="true" />}{connectingNode && previewSourcePoint && <ConnectionPreview sourcePoint={previewSourcePoint} pointer={pointer} color={sourceColor(connectingNode)} />}<ReactFlow nodes={nodes.map((node) => ({ ...node, data: { ...node.data, related: node.id === focusedEdge?.source || node.id === focusedEdge?.target, onRename: () => renameNode(node.id), onDelete: () => deleteNode(node.id), onToggleAccept: () => toggleAccepting(node.id), onMakeStart: () => makeStart(node.id), animating: activeFrame && node.id === activeFrame.stateId ? activeKind ?? undefined : undefined, animatingTick: animation?.tick }, selected: node.id === selectedId || node.id === connectingId, draggable: true }))} edges={routedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)} onNodeMouseLeave={() => setHoveredNodeId(null)} onEdgeClick={onEdgeClick} onEdgeMouseEnter={onEdgeMouseEnter} onEdgeMouseLeave={onEdgeMouseLeave} onNodeClick={onNodeClick} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop} autoPanOnNodeDrag={false} nodeDragThreshold={5} nodeClickDistance={5} onNodesDelete={onNodesDelete} deleteKeyCode={['Backspace', 'Delete']} onPaneClick={onPaneClick} onMove={(_, viewport) => setZoom(viewport.zoom)} zoomOnDoubleClick={false} fitView fitViewOptions={fitViewOptions} minZoom={0.35} maxZoom={2}><Background variant={BackgroundVariant.Lines} gap={28} lineWidth={1} /><Controls showInteractive={false} position="bottom-right" />{minimapOpen && <MiniMap nodeColor={(node) => inkColor(sourceColor(node as AutomataNode))} maskColor="var(--minimap-mask)" position="bottom-left" />}</ReactFlow><button type="button" className={`minimap-toggle ${minimapOpen ? 'is-open' : ''}`} onClick={() => setMinimapOpenSaved(!minimapOpen)} aria-pressed={minimapOpen} title={minimapOpen ? 'Hide the minimap' : 'Show the minimap'} aria-label={minimapOpen ? 'Hide the minimap' : 'Show the minimap'}>{minimapOpen ? <X size={12} aria-hidden="true" /> : <MapIcon size={16} aria-hidden="true" />}</button>{connectingNode ? <div className="connection-hint">Click a target (or source for a loop) · Drag to move · Esc to cancel</div> : nodes.length === 0 ? <div className="canvas-empty-hint">Drag a state in from the sidebar to get started</div> : hintOpen ? <div className="canvas-hint">Click a state to connect · Drag a state to move<button type="button" className="canvas-hint-close" onClick={dismissHint} title="Don't show this again" aria-label="Don't show this hint again"><X size={11} aria-hidden="true" /></button></div> : null}<WorkspaceCat result={testResult} watching={!!animation} />
+      </div><div className="flow-wrap" ref={reactFlowWrapper} onDrop={onDrop} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onMouseMove={onPaneMouseMove}>{reshapeTick > 0 && <div key={reshapeTick} className="reshape-flash" aria-hidden="true" />}{connectingNode && previewSourcePoint && <ConnectionPreview sourcePoint={previewSourcePoint} pointer={pointer} color={sourceColor(connectingNode)} />}<ReactFlow nodes={nodes.map((node) => ({ ...node, data: { ...node.data, related: node.id === focusedEdge?.source || node.id === focusedEdge?.target, onRename: () => renameNode(node.id), onDelete: () => deleteNode(node.id), onToggleAccept: () => toggleAccepting(node.id), onMakeStart: () => makeStart(node.id), animating: activeFrame && node.id === activeFrame.stateId ? activeKind ?? undefined : undefined, animatingTick: animation?.tick }, selected: node.id === selectedId || node.id === connectingId, draggable: true,
+        // Hovering a state raises its outgoing edges (zIndex 5) so they stand out; keep the state itself, and the
+        // action toolbar above it, on top of them so its buttons get the click instead of an edge.
+        zIndex: node.id === hoveredNodeId || node.id === selectedId ? 10 : undefined }))} edges={routedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)} onNodeMouseLeave={() => setHoveredNodeId(null)} onEdgeClick={onEdgeClick} onEdgeMouseEnter={onEdgeMouseEnter} onEdgeMouseLeave={onEdgeMouseLeave} onNodeClick={onNodeClick} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop} autoPanOnNodeDrag={false} nodeDragThreshold={5} nodeClickDistance={5} onNodesDelete={onNodesDelete} deleteKeyCode={['Backspace', 'Delete']} onPaneClick={onPaneClick} onMove={(_, viewport) => setZoom(viewport.zoom)} zoomOnDoubleClick={false} fitView fitViewOptions={fitViewOptions} minZoom={0.35} maxZoom={2}><Background variant={BackgroundVariant.Lines} gap={28} lineWidth={1} /><Controls showInteractive={false} position="bottom-right" />{minimapOpen && <MiniMap nodeColor={(node) => inkColor(sourceColor(node as AutomataNode))} maskColor="var(--minimap-mask)" position="bottom-left" />}</ReactFlow><button type="button" className={`minimap-toggle ${minimapOpen ? 'is-open' : ''}`} onClick={() => setMinimapOpenSaved(!minimapOpen)} aria-pressed={minimapOpen} title={minimapOpen ? 'Hide the minimap' : 'Show the minimap'} aria-label={minimapOpen ? 'Hide the minimap' : 'Show the minimap'}>{minimapOpen ? <X size={12} aria-hidden="true" /> : <MapIcon size={16} aria-hidden="true" />}</button>{connectingNode ? <div className="connection-hint">Click a target (or source for a loop) · Drag to move · Esc to cancel</div> : nodes.length === 0 ? <div className="canvas-empty-hint">Drag a state in from the sidebar to get started</div> : hintOpen ? <div className="canvas-hint">Click a state to connect · Drag a state to move<button type="button" className="canvas-hint-close" onClick={dismissHint} title="Don't show this again" aria-label="Don't show this hint again"><X size={11} aria-hidden="true" /></button></div> : null}<WorkspaceCat result={testResult} watching={!!animation} />
         {isPda && <StackPanel step={stackStep} index={stackIndex} total={stackSteps?.length ?? 0} inputLength={Array.from(testString).length} />}
         {isTm && <TapePanel step={tapeStep} index={tapeIndex} total={tapeSteps?.length ?? 0} moves={tapeMoves}
           stateLabel={nodes.find(node => node.id === tapeStep?.stateId)?.data.label ?? ''} />}
@@ -1727,6 +1738,8 @@ function migrateToUnifiedIndex(bootstrapMode: TabMode): TabsIndex {
   return { activeId, tabs }
 }
 
+const MODE_TITLES: Record<TabMode, string> = { dfa: 'DFA workspace', nfa: 'NFA workspace', pda: 'PDA workspace', tm: 'Turing machine workspace', cfg: 'Grammar workspace' }
+
 function loadWorkspaceIndex(bootstrapMode: TabMode): TabsIndex {
   let index: TabsIndex
   try {
@@ -1807,6 +1820,15 @@ function AutomataWorkspace({ bootstrapMode }: { bootstrapMode: TabMode }) {
       else openTab(content.mode, savedEditorToGraph(content), { categories: content.categories, nextIndices: content.nextIndices, testString: content.testString }, `Shared ${content.mode.toUpperCase()}`)
     }, () => setLinkError('That share link is damaged or incomplete, so nothing was opened. Ask for the link again.'))
   }, [ready, openTab])
+  // The address and the window title follow the tab in use, so a refresh, a bookmark or the browser's
+  // tab strip lands on the same kind of workspace (opening /dfa/ focuses a DFA tab, see focusMode).
+  const shownMode = index ? (index.tabs.find(tab => tab.id === index.activeId) ?? index.tabs[0])?.mode : null
+  useEffect(() => {
+    if (!shownMode) return
+    document.title = `${MODE_TITLES[shownMode]} — Automata Lab`
+    const path = location.pathname.replace(/\/(dfa|nfa|pda|tm|cfg)\/?$/, `/${shownMode}/`)
+    if (path !== location.pathname) history.replaceState(history.state, '', path + location.search + location.hash)
+  }, [shownMode])
   // AI results arrive in the background, so they join the strip without taking focus from the tab in use.
   const openAiResult: OpenAiResult = useCallback((tabMode, { graph, grammar, title }) => {
     const id = crypto.randomUUID()

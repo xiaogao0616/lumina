@@ -62,7 +62,8 @@ export function PumpingGame() {
   const play = () => {
     const s = draft.trim()
     const check = checkChosenString(language, s, p)
-    if (!check.ok) { setError(check.message); return }
+    // A rejected s also clears the last round, so its split and verdict can't be mistaken for this one's.
+    if (!check.ok) { setError(check.message); setRound(null); setChosenI(null); setShowAll(false); return }
     setError('')
     setRound({ s, split: opponentSplit(language, s, p), p })
     setChosenI(null)

@@ -13,7 +13,7 @@
 .pump-rules li::before { content: counter(rule); position: absolute; top: 10px; left: 12px; display: grid; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--line); border-radius: 50%; background: var(--accent); color: #121212; font: 800 12px var(--font-mono), monospace; }
 .pump-rules b { color: var(--text); }
 
-.pump-card { padding: 20px 22px; border: var(--bw) solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--hard-lg); }
+.pump-card { min-width: 0; padding: 20px 22px; border: var(--bw) solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--hard-lg); }
 .pump-card h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; color: var(--text); font: 800 21px var(--font-display), var(--font-sans), sans-serif; letter-spacing: -.02em; }
 .pump-card h3 { margin: 18px 0 8px; color: var(--text); font: 700 15px var(--font-sans), sans-serif; }
 .pump-step { display: grid; place-items: center; width: 28px; height: 28px; border: var(--bw) solid var(--line); border-radius: var(--radius-sm); background: var(--nfa-fill); color: #121212; font: 800 14px var(--font-mono), monospace; box-shadow: var(--hard-sm); transform: rotate(-4deg); }
