@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, createContext, useContext, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowRightLeft, Brackets, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleCheck, CircleDot, CirclePlus, CircleQuestionMark, CircleX, Contrast, Copy, Dices, FileCode, FileDown,
   FileUp, FolderOpen, GitCompareArrows, GripVertical, ImageDown, Layers, Link2, ListChecks, LogIn, Minimize2, Pencil, Play, Redo2, Regex, TextCursorInput,
@@ -71,6 +71,7 @@ import {
 import { copyAsNfa, nfaToDfa } from '../lib/nfa-to-dfa'
 import { EXAMPLE_POOL_SIZE, findAcceptedStrings, randomTestString } from '../lib/accepted-strings'
 import { findAnimatedPaths, type PathAttempt } from '../lib/path-animation'
+import { nfaSetFrames, type SetRun } from '../lib/nfa-animation'
 import {
   buildPdaRule, countPdaRules, displayPdaRule, findPdaAcceptedStrings, parsePdaRule, pdaBranching, pdaEdgeCaption, pdaInputsInUse, runPda,
   type PdaStep,
@@ -92,7 +93,7 @@ import { SOLVED_KEY, checkExercise, exerciseById, readSolved, type Exercise, typ
 import { decodeShare, shareCodeFromHash } from '../lib/share-link'
 import { graphToTikz } from '../lib/graph-tikz'
 
-type AutomataNodeData = { label: string; kind: StateKind; color?: string; related?: boolean; accepting?: boolean; onRename?: () => void; onDelete?: () => void; onToggleAccept?: () => void; onMakeStart?: () => void; animating?: 'active' | 'accept' | 'reject'; animatingTick?: number }
+type AutomataNodeData = { label: string; kind: StateKind; color?: string; related?: boolean; accepting?: boolean; onRename?: () => void; onDelete?: () => void; onToggleAccept?: () => void; onMakeStart?: () => void; animating?: 'active' | 'accept' | 'reject' | 'set' | 'hit' | 'dead' | 'path'; animatingEps?: boolean; animatingTick?: number }
 type AutomataNode = Node<AutomataNodeData>
 
 function withTransitionSymbols(edge: Edge, symbols: string[]): Edge {
@@ -144,6 +145,8 @@ const edgeMarker = { type: MarkerType.ArrowClosed, color: '#b5b3c2', width: 18, 
 // so the moment registers.
 const ANIM_STEP_MS = 280
 const ANIM_FINAL_MS = 650
+// An NFA step lights a whole set of states at once, so each one stays up long enough to read.
+const SET_STEP_MS = 850
 // Longest example string searched for; a PDA explores far more configurations per character.
 const EXAMPLE_LENGTH = 20
 const PDA_EXAMPLE_LENGTH = 12
@@ -257,6 +260,8 @@ function StateNode({ id, data, selected }: NodeProps<AutomataNode>) {
   return <div style={{ '--state-color': sourceColor({ id, data }) } as CSSProperties} className={`automata-node automata-node-${data.kind} ${accepting ? 'automata-node-accept' : ''} ${selected ? 'is-selected' : ''} ${data.related ? 'is-related' : ''} ${data.animating ? `is-anim-${data.animating}` : ''}`}><Handle type="target" position={Position.Left} id="target" /><span className="initial-marker" aria-hidden="true" /><span className="source-color-dot" style={{ background: sourceColor({ id, data }) }} aria-hidden="true" /><span className="state-name" title={data.label}>{data.label}</span><Handle type="source" position={Position.Right} id="source" />
     {data.animating === 'active' && <span key={data.animatingTick} className="node-pulse-ring" aria-hidden="true" />}
     {(data.animating === 'accept' || data.animating === 'reject') && <span className={`node-result-glow is-${data.animating}`} aria-hidden="true" />}
+    {(data.animating === 'set' || data.animating === 'hit' || data.animating === 'path') && <span key={data.animating === 'path' ? 'path' : data.animatingTick} className={`node-set-ring is-${data.animating} ${data.animatingEps ? 'is-eps' : ''}`} aria-hidden="true" />}
+    {data.animating === 'dead' && <span key={data.animatingTick} className="node-dead-flash" aria-hidden="true" />}
     {(data.onRename || data.onDelete) && <div className="node-actions nodrag nopan" onPointerDown={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}>
       <button type="button" aria-label={`Rename ${data.label}`} title="Rename" onClick={event => { event.stopPropagation(); data.onRename?.() }}><Pencil size={13} /></button>
       {data.onToggleAccept && <button type="button" className={accepting ? 'is-on' : ''} aria-pressed={accepting} aria-label={accepting ? `Make ${data.label} non-accepting` : `Make ${data.label} accepting`}
@@ -442,7 +447,7 @@ function TmRuleList({ edgeId, value }: { edgeId: string; value: string[] }) {
   </div>
 }
 
-type RoutedEdgeData = { symbols?: string[]; editingDisabled?: boolean; obstacles?: Circle[]; curved?: boolean; color?: string; dimmed?: boolean; emphasized?: boolean; focused?: boolean; animating?: boolean; animatingTick?: number }
+type RoutedEdgeData = { symbols?: string[]; editingDisabled?: boolean; obstacles?: Circle[]; curved?: boolean; color?: string; dimmed?: boolean; emphasized?: boolean; focused?: boolean; animating?: boolean; animatingTick?: number; traced?: boolean; faded?: boolean }
 type AutomataEdge = Edge<RoutedEdgeData>
 
 function RoutedEdge({ id, source, target, style, data, label, selected }: EdgeProps<AutomataEdge>) {
@@ -462,9 +467,9 @@ function RoutedEdge({ id, source, target, style, data, label, selected }: EdgePr
   useEffect(() => { if (route?.side) preferredSide.current = route.side }, [route?.side])
   if (!route || !sourceNode || !targetNode) return null
   const rawColor = data?.color ?? String(style?.stroke ?? '#9292a0')
-  const color = inkColor(rawColor)
-  const emphasized = data?.emphasized || selected
-  const opacity = data?.dimmed ? 0.18 : 1
+  const color = data?.traced ? 'var(--success)' : inkColor(rawColor)
+  const emphasized = data?.emphasized || selected || data?.traced
+  const opacity = data?.dimmed ? 0.18 : data?.faded ? 0.3 : 1
   const caption = label
   const multiline = typeof caption === 'string' && caption.includes('\n')
   const points = [route.start, ...route.controls, route.end]
@@ -572,6 +577,31 @@ function defaultEdgeSymbols(mode: AutomatonMode, source: string, alphabet: strin
   const first = alphabet[0]
   if (!first) return []
   return current.some(edge => edge.source === source && transitionSymbols(edge).includes(first)) ? [] : [first]
+}
+
+/** Floating strip over an NFA canvas: the set of current states after each character read so far. */
+function SetPanel({ run, index, decided, labelOf, inputLength }: { run: SetRun; index: number; decided: boolean; labelOf: (id: string) => string; inputLength: number }) {
+  // Only the last few sets fit; older ones collapse into an ellipsis.
+  const first = Math.max(0, index - 3)
+  const shown = run.frames.slice(first, index + 1)
+  const status = decided ? (run.accepted ? 'is-accept' : 'is-reject') : ''
+  return <aside className="tape-panel set-panel" aria-label="Current states" aria-live="polite">
+    <header><span>States</span>
+      <span className="stack-panel-meta">Solid ring: reached by reading · dashed: by an ε-move</span>
+      <span className="stack-panel-move">{run.frames[index].consumed === 0 ? 'Start' : `read ${run.frames[index].consumed} of ${inputLength}`}</span></header>
+    <ol className="set-steps">
+      {first > 0 && <li className="set-more" aria-hidden="true">…</li>}
+      {shown.map((frame, offset) => {
+        const at = first + offset
+        return <Fragment key={at}>
+          {frame.symbol != null && <li className="set-symbol">{frame.symbol} →</li>}
+          <li className={`set-chip ${at === index ? `is-current ${status}` : ''}`}>
+            {frame.states.length ? <>{'{'}{frame.states.map((member, position) => <Fragment key={member.id}>{position > 0 && ', '}<span className={member.via === 'eps' ? 'is-eps' : ''}>{labelOf(member.id)}</span></Fragment>)}{'}'}</> : '∅'}
+          </li>
+        </Fragment>
+      })}
+    </ol>
+  </aside>
 }
 
 /** Floating panel over a PDA canvas: the stack after the current move, top first. */
@@ -691,7 +721,22 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
   // A PDA has a single attempt (its accepting run, or the furthest a failing one got) and `pdaSteps`
   // carries the stack after each of its frames.
   const [animation, setAnimation] = useState<{ attempts: PathAttempt[]; attemptIndex: number; frameIndex: number; truncated: boolean; tick: number; pdaSteps: PdaStep[] | null; tmSteps?: TmStep[] } | null>(null)
-  useEffect(() => { setLastTest(null); setAnimation(null) }, [simulationKey])
+  // The NFA animation: one frame per character, each the whole set of current states. `phase` moves
+  // to 'path' once the run is decided and accepted, to trace one accepting walk.
+  const [setRun, setSetRun] = useState<{ run: SetRun; index: number; tick: number; phase: 'run' | 'path' } | null>(null)
+  useEffect(() => { setLastTest(null); setAnimation(null); setSetRun(null) }, [simulationKey])
+  useEffect(() => {
+    if (!setRun || setRun.phase === 'path') return
+    const last = setRun.index === setRun.run.frames.length - 1
+    const timer = setTimeout(() => {
+      if (!last) { setSetRun(current => current && { ...current, index: current.index + 1, tick: current.tick + 1 }); return }
+      setLastTest({ key: simulationKey, result: evaluate() })
+      if (setRun.run.accepted) setSetRun(current => current && { ...current, phase: 'path', tick: current.tick + 1 })
+    }, last ? ANIM_FINAL_MS + 250 : SET_STEP_MS)
+    return () => clearTimeout(timer)
+    // Keyed on `setRun` alone, for the same reason as the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setRun])
   useEffect(() => {
     if (!animation) return
     const attempt = animation.attempts[animation.attemptIndex]
@@ -728,6 +773,7 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
   const runAnimatedTest = useCallback(() => {
     const starts = nodes.filter(node => node.data.kind === 'start')
     const everyCharDeclared = Array.from(testString).every(character => symbols.includes(character))
+    setSetRun(null)
     if (starts.length !== 1 || !everyCharDeclared) { runTest(); return } // let the plain simulator's own error/reject messages handle it
     if (isPda) {
       const run = runPdaTest()
@@ -746,11 +792,18 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
     const startNode = starts[0]
     const simpleStates = nodes.map(node => ({ id: node.id, accepting: isAcceptingNode(node.data) }))
     const simpleEdges = edges.map(edge => ({ id: edge.id, source: edge.source, target: edge.target, symbols: transitionSymbols(edge) }))
+    if (!isDfa) {
+      // An NFA lights its whole set of current states per character instead of one branch at a time.
+      setAnimation(null)
+      setLastTest(null)
+      setSetRun({ run: nfaSetFrames(simpleStates, simpleEdges, startNode.id, testString), index: 0, tick: 0, phase: 'run' })
+      return
+    }
     const { attempts, truncated } = findAnimatedPaths(simpleStates, simpleEdges, startNode.id, testString)
     if (!attempts.length) { runTest(); return }
     setAnimation({ attempts, attemptIndex: 0, frameIndex: 0, truncated, tick: 0, pdaSteps: null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodes, edges, testString, symbols, isPda, isTm])
+  }, [nodes, edges, testString, symbols, isPda, isTm, isDfa])
   const activeAttempt = animation ? animation.attempts[animation.attemptIndex] : null
   const activeFrame = activeAttempt ? activeAttempt.frames[animation!.frameIndex] : null
   const activeKind: 'active' | 'accept' | 'reject' | null = !activeFrame || !animation ? null
@@ -758,6 +811,24 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
     : activeAttempt!.accepted ? 'accept'
     : animation.attemptIndex === animation.attempts.length - 1 ? 'reject'
     : 'active'
+  const setFrame = setRun ? setRun.run.frames[setRun.index] : null
+  const setTrace = setRun?.phase === 'path' ? setRun.run.path : null
+  const setKinds = new Map<string, { kind: NonNullable<AutomataNodeData['animating']>; eps: boolean }>()
+  if (setRun && setFrame) {
+    const acceptingIds = new Set(nodes.filter(node => isAcceptingNode(node.data)).map(node => node.id))
+    if (setTrace) {
+      setTrace.stateIds.forEach(id => setKinds.set(id, { kind: 'path', eps: false }))
+      setKinds.set(setTrace.stateIds[setTrace.stateIds.length - 1], { kind: 'accept', eps: false })
+    } else {
+      const final = setRun.index === setRun.run.frames.length - 1
+      for (const id of setFrame.dead) setKinds.set(id, { kind: 'dead', eps: false })
+      for (const member of setFrame.states) {
+        const hit = acceptingIds.has(member.id)
+        setKinds.set(member.id, { eps: member.via === 'eps',
+          kind: final ? (setRun.run.accepted ? (hit ? 'accept' : 'set') : 'reject') : hit ? 'hit' : 'set' })
+      }
+    }
+  }
   // The stack panel follows the animation frame by frame, and otherwise shows where the last run ended.
   const stackSteps = isPda ? animation?.pdaSteps ?? testResult?.steps ?? null : null
   const stackIndex = animation?.pdaSteps ? animation.frameIndex : (stackSteps?.length ?? 0) - 1
@@ -930,8 +1001,11 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
         const width = node.measured?.width ?? 74, height = node.measured?.height ?? 74
         return { x: node.position.x + width/2, y: node.position.y + height/2, radius: Math.max(width,height)/2 }
       }), curved: reversePair, color: sourceColor(nodes.find(node => node.id === edge.source) ?? { id: edge.source }),
-        focused, emphasized, dimmed, animating: !!activeFrame && edge.id === activeFrame.edgeId, animatingTick: animation?.tick } }
-  }), [edges, nodes, focusedEdge, focusedNodeId, connectingId, activeFrame, animation, isPda, isTm])
+        focused, emphasized, dimmed, animatingTick: animation?.tick ?? setRun?.tick,
+        animating: !!activeFrame && edge.id === activeFrame.edgeId || !setTrace && !!setFrame?.edgeIds.includes(edge.id),
+        traced: !!setTrace?.edgeIds.includes(edge.id),
+        faded: !!setRun && !dimmed && (setTrace ? !setTrace.edgeIds.includes(edge.id) : !setFrame?.edgeIds.includes(edge.id)) } }
+  }), [edges, nodes, focusedEdge, focusedNodeId, connectingId, activeFrame, animation, isPda, isTm, setRun, setFrame, setTrace])
 
   // A PDA self-loop with many rules stacks a tall caption above its state, which fitView doesn't
   // measure, so leave room for the tallest one at the top of the initial view.
@@ -1360,6 +1434,7 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
   // branching can take a while to animate through every attempt, so this is the escape hatch.
   const onRunTestInstantClick = useCallback(() => {
     setAnimation(null)
+    setSetRun(null)
     if (!isDfa) { runTest(); return }
     if (!confirmDfaReady()) return
     setTestPanelOpen(true)
@@ -1627,10 +1702,13 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
           {isDfa && <span className={`stat-pill ${testPassed ? 'is-good' : ''}`} title="Whether Validate DFA has confirmed this is a standard DFA since it last changed — not whether a particular test string was accepted">Validated <b>{testPassed ? 'Yes' : 'No'}</b></span>}
         </div>
         <div className="toolbar-actions">{selectedStart && <button className="tool-button" type="button" onClick={toggleStartAccepting} aria-pressed={!!selectedStart.data.accepting}>◎ <span>{selectedStart.data.accepting ? 'Start accepts' : 'Start rejects ε'}</span></button>}</div>
-      </div><div className="flow-wrap" ref={reactFlowWrapper} onDrop={onDrop} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onMouseMove={onPaneMouseMove}>{reshapeTick > 0 && <div key={reshapeTick} className="reshape-flash" aria-hidden="true" />}{connectingNode && previewSourcePoint && <ConnectionPreview sourcePoint={previewSourcePoint} pointer={pointer} color={sourceColor(connectingNode)} />}<ReactFlow nodes={nodes.map((node) => ({ ...node, data: { ...node.data, related: node.id === focusedEdge?.source || node.id === focusedEdge?.target, onRename: () => renameNode(node.id), onDelete: () => deleteNode(node.id), onToggleAccept: () => toggleAccepting(node.id), onMakeStart: () => makeStart(node.id), animating: activeFrame && node.id === activeFrame.stateId ? activeKind ?? undefined : undefined, animatingTick: animation?.tick }, selected: node.id === selectedId || node.id === connectingId, draggable: true,
+      </div><div className="flow-wrap" ref={reactFlowWrapper} onDrop={onDrop} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' }} onMouseMove={onPaneMouseMove}>{reshapeTick > 0 && <div key={reshapeTick} className="reshape-flash" aria-hidden="true" />}{connectingNode && previewSourcePoint && <ConnectionPreview sourcePoint={previewSourcePoint} pointer={pointer} color={sourceColor(connectingNode)} />}<ReactFlow nodes={nodes.map((node) => ({ ...node, data: { ...node.data, related: node.id === focusedEdge?.source || node.id === focusedEdge?.target, onRename: () => renameNode(node.id), onDelete: () => deleteNode(node.id), onToggleAccept: () => toggleAccepting(node.id), onMakeStart: () => makeStart(node.id), animating: activeFrame && node.id === activeFrame.stateId ? activeKind ?? undefined : setKinds.get(node.id)?.kind,
+          animatingEps: setKinds.get(node.id)?.eps, animatingTick: animation?.tick ?? setRun?.tick }, selected: node.id === selectedId || node.id === connectingId, draggable: true,
         // Hovering a state raises its outgoing edges (zIndex 5) so they stand out; keep the state itself, and the
         // action toolbar above it, on top of them so its buttons get the click instead of an edge.
-        zIndex: node.id === hoveredNodeId || node.id === selectedId ? 10 : undefined }))} edges={routedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)} onNodeMouseLeave={() => setHoveredNodeId(null)} onEdgeClick={onEdgeClick} onEdgeMouseEnter={onEdgeMouseEnter} onEdgeMouseLeave={onEdgeMouseLeave} onNodeClick={onNodeClick} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop} autoPanOnNodeDrag={false} nodeDragThreshold={5} nodeClickDistance={5} onNodesDelete={onNodesDelete} deleteKeyCode={['Backspace', 'Delete']} onPaneClick={onPaneClick} onMove={(_, viewport) => setZoom(viewport.zoom)} zoomOnDoubleClick={false} fitView fitViewOptions={fitViewOptions} minZoom={0.35} maxZoom={2}><Background variant={BackgroundVariant.Lines} gap={28} lineWidth={1} /><Controls showInteractive={false} position="bottom-right" />{minimapOpen && <MiniMap nodeColor={(node) => inkColor(sourceColor(node as AutomataNode))} maskColor="var(--minimap-mask)" position="bottom-left" />}</ReactFlow><button type="button" className={`minimap-toggle ${minimapOpen ? 'is-open' : ''}`} onClick={() => setMinimapOpenSaved(!minimapOpen)} aria-pressed={minimapOpen} title={minimapOpen ? 'Hide the minimap' : 'Show the minimap'} aria-label={minimapOpen ? 'Hide the minimap' : 'Show the minimap'}>{minimapOpen ? <X size={12} aria-hidden="true" /> : <MapIcon size={16} aria-hidden="true" />}</button>{connectingNode ? <div className="connection-hint">Click a target (or source for a loop) · Drag to move · Esc to cancel</div> : nodes.length === 0 ? <div className="canvas-empty-hint">Drag a state in from the sidebar to get started</div> : hintOpen ? <div className="canvas-hint">Click a state to connect · Drag a state to move<button type="button" className="canvas-hint-close" onClick={dismissHint} title="Don't show this again" aria-label="Don't show this hint again"><X size={11} aria-hidden="true" /></button></div> : null}<WorkspaceCat result={testResult} watching={!!animation} />
+        zIndex: node.id === hoveredNodeId || node.id === selectedId ? 10 : undefined }))} edges={routedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)} onNodeMouseLeave={() => setHoveredNodeId(null)} onEdgeClick={onEdgeClick} onEdgeMouseEnter={onEdgeMouseEnter} onEdgeMouseLeave={onEdgeMouseLeave} onNodeClick={onNodeClick} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop} autoPanOnNodeDrag={false} nodeDragThreshold={5} nodeClickDistance={5} onNodesDelete={onNodesDelete} deleteKeyCode={['Backspace', 'Delete']} onPaneClick={onPaneClick} onMove={(_, viewport) => setZoom(viewport.zoom)} zoomOnDoubleClick={false} fitView fitViewOptions={fitViewOptions} minZoom={0.35} maxZoom={2}><Background variant={BackgroundVariant.Lines} gap={28} lineWidth={1} /><Controls showInteractive={false} position="bottom-right" />{minimapOpen && <MiniMap nodeColor={(node) => inkColor(sourceColor(node as AutomataNode))} maskColor="var(--minimap-mask)" position="bottom-left" />}</ReactFlow><button type="button" className={`minimap-toggle ${minimapOpen ? 'is-open' : ''}`} onClick={() => setMinimapOpenSaved(!minimapOpen)} aria-pressed={minimapOpen} title={minimapOpen ? 'Hide the minimap' : 'Show the minimap'} aria-label={minimapOpen ? 'Hide the minimap' : 'Show the minimap'}>{minimapOpen ? <X size={12} aria-hidden="true" /> : <MapIcon size={16} aria-hidden="true" />}</button>{connectingNode ? <div className="connection-hint">Click a target (or source for a loop) · Drag to move · Esc to cancel</div> : nodes.length === 0 ? <div className="canvas-empty-hint">Drag a state in from the sidebar to get started</div> : hintOpen ? <div className="canvas-hint">Click a state to connect · Drag a state to move<button type="button" className="canvas-hint-close" onClick={dismissHint} title="Don't show this again" aria-label="Don't show this hint again"><X size={11} aria-hidden="true" /></button></div> : null}<WorkspaceCat result={testResult} watching={!!animation || setRun?.phase === "run"} />
+        {setRun && setFrame && <SetPanel run={setRun.run} index={setRun.index} decided={setRun.phase === 'path' || !!testResult && setRun.index === setRun.run.frames.length - 1}
+          labelOf={id => nodes.find(node => node.id === id)?.data.label ?? id} inputLength={Array.from(testString).length} />}
         {isPda && <StackPanel step={stackStep} index={stackIndex} total={stackSteps?.length ?? 0} inputLength={Array.from(testString).length} />}
         {isTm && <TapePanel step={tapeStep} index={tapeIndex} total={tapeSteps?.length ?? 0} moves={tapeMoves}
           stateLabel={nodes.find(node => node.id === tapeStep?.stateId)?.data.label ?? ''} />}
