@@ -110,7 +110,7 @@ function StepDeterministic({ onSolved, solved }: StepProps) {
 const EVEN_TESTS = ['', 'a', 'aa', 'ab', 'aba', 'bab', 'aaa', 'baab']
 
 /** 6. Finish a machine: pick where two arrows go until every test passes. */
-function StepFix({ onSolved, solved }: StepProps) {
+function StepFix({ onSolved, onUnsolved, solved }: StepProps) {
   const [aTarget, setATarget] = useState<'e' | 'o'>('o')
   const [bTarget, setBTarget] = useState<'e' | 'o'>('e')
   const graph = useMemo(() => machine(
@@ -123,7 +123,7 @@ function StepFix({ onSolved, solved }: StepProps) {
   ), [aTarget, bTarget])
   const results = EVEN_TESTS.map(word => ({ word, want: Array.from(word).filter(char => char === 'a').length % 2 === 0, got: accepts(graph, word) }))
   const passing = results.every(item => item.want === item.got)
-  useSolvedWhen(passing, solved, onSolved)
+  useSolvedWhen(passing, solved, onSolved, onUnsolved)
   const option = (value: 'e' | 'o', current: 'e' | 'o', set: (next: 'e' | 'o') => void) =>
     <button type="button" role="radio" aria-checked={current === value} className={`lesson-chip ${current === value ? 'is-on' : ''}`} onClick={() => set(value)}>{value === 'e' ? 'even' : 'odd'}</button>
   return <>

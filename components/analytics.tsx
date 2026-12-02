@@ -22,7 +22,8 @@ const counted = new Set<string>()
 export function Analytics() {
   const pathname = usePathname()
   useEffect(() => {
-    if (!GOATCOUNTER_CODE || window.location.hostname !== COUNTED_HOST) return
+    // Automated browsers (test runs) aren't visitors: skip them, which also spares GoatCounter's rate limit.
+    if (!GOATCOUNTER_CODE || window.location.hostname !== COUNTED_HOST || navigator.webdriver) return
     const path = window.location.pathname
     if (counted.has(path)) return
     counted.add(path)
