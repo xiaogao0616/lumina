@@ -12,7 +12,7 @@ Draw DFAs, NFAs, pushdown automata and Turing machines, write context-free gramm
 ![React](https://img.shields.io/badge/React_19-20232a?logo=react&logoColor=61dafb)
 ![React Flow](https://img.shields.io/badge/React_Flow-ff0072?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-165_passing-34d399)
+![Tests](https://img.shields.io/badge/tests-170_passing-34d399)
 ![No backend](https://img.shields.io/badge/backend-none-67e8f9)
 ![License: MIT](https://img.shields.io/badge/license-MIT-a78bfa)
 
@@ -67,7 +67,7 @@ Each kind of machine gets its own workspace. They open as tabs side by side, so 
 | Workspace | What's special there |
 | --- | --- |
 | [**DFA**](https://xiaogao0616.github.io/lumina/dfa/) | Diagnostics name every missing arrow. **Validate DFA** explains what's wrong in plain words and can fill the gaps with a sink state. Minimize, complement, convert to a regex. |
-| [**NFA**](https://xiaogao0616.github.io/lumina/nfa/) | ε-moves and branching. Build one from a regex (Thompson's construction) and convert it to a DFA (subset construction). |
+| [**NFA**](https://xiaogao0616.github.io/lumina/nfa/) | ε-moves and branching. **Run animated** lights the whole set of current states after each character, with a row of the sets underneath, and traces one accepting path at the end. Build one from a regex (Thompson's construction) and convert it to a DFA (subset construction). |
 | [**PDA**](https://xiaogao0616.github.io/lumina/pda/) | Rules like `a, X → YZ` on the arrows, and a stack panel that follows the run move by move. |
 | [**TM**](https://xiaogao0616.github.io/lumina/tm/) | Single-tape and deterministic, as in Sipser. A tape panel follows the head at a pace you can read, and runs that loop are caught. Examples include `w#w`, `0^(2ⁿ)` and `aⁿbⁿcⁿ`. |
 | [**CFG**](https://xiaogao0616.github.io/lumina/cfg/) | Type rules like `S → aSb \| ε` and get a parse tree and leftmost derivation. You can also convert to Chomsky normal form step by step, check for ambiguity, or convert to a PDA. |
@@ -145,7 +145,7 @@ npm run dev          # http://localhost:3000
 ```
 
 ```bash
-npm test             # 165 tests with node --test
+npm test             # 170 tests with node --test
 npm run typecheck    # route types + tsc --noEmit
 npm run build        # static export into out/
 ```
@@ -159,7 +159,7 @@ The published site counts page views with [GoatCounter](https://www.goatcounter.
 
 **Regex → NFA → minimal DFA**
 1. Open **NFA**, then **NFA tools → Regex → NFA…**, type `a(b|c)*d` and press **Generate**.
-2. Run `abcbd` animated and watch it reach the accept state.
+2. Run `abcbd` animated and watch the set of current states move through it to the accept state.
 3. **NFA tools → Convert to DFA** opens the deterministic version in a new tab. **DFA tools → Minimize** shrinks it.
 
 **Watch a PDA use its stack**
