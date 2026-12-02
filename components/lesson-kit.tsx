@@ -114,8 +114,9 @@ export function Diagram({ graph, current, highlight, activeEdges, onPick, label 
       element.setAttribute('tabindex', '0')
       element.setAttribute('role', 'button')
       element.setAttribute('aria-label', `State ${labelOf(graph, id)}`)
+      element.setAttribute('aria-pressed', String(id in marks))
     }
-  }, [svg, onPick, graph])
+  }, [svg, onPick, graph, marks])
   const pick = (target: EventTarget) => {
     const state = (target as Element).closest('[data-state]')
     if (state && onPick) onPick(state.getAttribute('data-state')!)
@@ -195,8 +196,15 @@ export function TestList({ rows, yes = 'should accept', no = 'should reject' }: 
 }
 
 /** Marks the step solved once a condition holds (for steps solved by building something). */
-export function useSolvedWhen(condition: boolean, solved: boolean, onSolved: () => void) {
+export function useSolvedWhen(condition: boolean, solved: boolean, onSolved: () => void, onUnsolved?: () => void) {
   useEffect(() => { if (condition && !solved) onSolved() }, [condition, solved, onSolved])
+  // Editing a passing answer into a failing one locks Continue again. Only a change seen here counts,
+  // so a step finished on an earlier visit stays open when it starts with an empty box.
+  const was = useRef(condition)
+  useEffect(() => {
+    if (was.current && !condition) onUnsolved?.()
+    was.current = condition
+  }, [condition, onUnsolved])
 }
 
 export function Learned({ items }: { items: ReactNode[] }) {
@@ -205,7 +213,7 @@ export function Learned({ items }: { items: ReactNode[] }) {
 
 // ---------- The lesson shell ----------
 
-export type StepProps = { onSolved: () => void; solved: boolean }
+export type StepProps = { onSolved: () => void; solved: boolean; onUnsolved?: () => void }
 export type LessonStep = { title: string; Body: (props: StepProps) => ReactNode; free?: boolean }
 
 function markLessonDone(id: string) {
@@ -239,6 +247,7 @@ export function LessonShell({ id, steps }: { id: string; steps: LessonStep[] }) 
     } catch { /* Progress is a convenience; the lesson works without storage. */ }
   }, [loaded, id, index, solved])
   const solveCurrent = useCallback(() => setSolved(current => current[index] ? current : current.map((value, at) => at === index ? true : value)), [index])
+  const unsolveCurrent = useCallback(() => setSolved(current => steps[index].free || !current[index] ? current : current.map((value, at) => at === index ? false : value)), [index, steps])
   const last = index === steps.length - 1
   useEffect(() => { if (last) markLessonDone(id) }, [last, id])
   const step = steps[index]
@@ -260,7 +269,7 @@ export function LessonShell({ id, steps }: { id: string; steps: LessonStep[] }) 
       </header>
       <section className="lesson-card" aria-labelledby="lesson-title">
         <h1 id="lesson-title"><span>{index + 1}</span>{step.title}</h1>
-        <Body key={index} onSolved={solveCurrent} solved={solved[index]} />
+        <Body key={index} onSolved={solveCurrent} solved={solved[index]} onUnsolved={unsolveCurrent} />
         <footer className="lesson-nav">
           <button type="button" className="secondary-button" disabled={index === 0} onClick={() => go(index - 1)}><ArrowLeft size={14} aria-hidden="true" /> Back</button>
           {!last && <button type="button" className="primary-button" disabled={!solved[index]} onClick={() => go(index + 1)}

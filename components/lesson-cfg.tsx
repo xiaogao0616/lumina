@@ -96,7 +96,7 @@ const PAL_TESTS = ['', 'aa', 'abba', 'baab', 'ab', 'aba', 'abab', 'aab']
 const ALL_PAL_WORDS = allWords(['a', 'b'], 6)
 
 /** 4. Write a grammar. */
-function StepWrite({ onSolved, solved }: StepProps) {
+function StepWrite({ onSolved, onUnsolved, solved }: StepProps) {
   const [text, setText] = useState('S → ')
   const parsed = useMemo(() => parseGrammar(text), [text])
   const grammar = parsed.ok ? parsed.grammar : null
@@ -105,7 +105,7 @@ function StepWrite({ onSolved, solved }: StepProps) {
   const rows = PAL_TESTS.map(word => ({ word, want: isEvenPalindrome(word), got: usable ? derives(usable, word) : null }))
   const counterexample = useMemo(() => usable ? ALL_PAL_WORDS.find(word => derives(usable, word) !== isEvenPalindrome(word)) ?? null : null, [usable])
   const passing = !!usable && counterexample === null
-  useSolvedWhen(passing, solved, onSolved)
+  useSolvedWhen(passing, solved, onSolved, onUnsolved)
   return <>
     <p>Your turn. Write a grammar for <b>even-length palindromes</b> over a and b: strings that read the same backwards and have even length, like ε, aa, abba, baab.</p>
     <label className="lesson-input">

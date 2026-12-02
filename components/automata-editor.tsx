@@ -111,7 +111,7 @@ const dialogIcons = { success: CircleCheck, error: CircleX, warning: TriangleAle
 
 function Dialog({ state, onClose }: { state: DialogState; onClose: () => void }) {
   const tone = state.kind === 'alert' ? state.tone : 'warning'
-  const ToneIcon = dialogIcons[tone]
+  const ToneIcon = state.kind === 'prompt' ? Pencil : dialogIcons[tone]
   const [draft, setDraft] = useState(state.kind === 'prompt' ? state.initialValue : '')
   const submit = () => {
     if (state.kind === 'prompt') {
@@ -123,7 +123,7 @@ function Dialog({ state, onClose }: { state: DialogState; onClose: () => void })
     onClose()
   }
   return <div className="modal-overlay" role="presentation" onClick={onClose}>
-    <div className={`modal-box is-${tone}`} role="alertdialog" aria-modal="true" aria-labelledby="modal-title" onClick={event => event.stopPropagation()}>
+    <div className={`modal-box is-${tone}`} role={state.kind === 'prompt' ? 'dialog' : 'alertdialog'} aria-modal="true" aria-labelledby="modal-title" onClick={event => event.stopPropagation()}>
       <h3 id="modal-title"><ToneIcon className={`modal-icon is-${tone}`} size={17} aria-hidden="true" /> {state.title}</h3>
       {state.message && <p>{state.message}</p>}
       {state.kind === 'prompt' && <input className="modal-input" value={draft} autoFocus placeholder={state.placeholder}
@@ -581,27 +581,23 @@ function defaultEdgeSymbols(mode: AutomatonMode, source: string, alphabet: strin
 
 /** Floating strip over an NFA canvas: the set of current states after each character read so far. */
 function SetPanel({ run, index, decided, labelOf, inputLength }: { run: SetRun; index: number; decided: boolean; labelOf: (id: string) => string; inputLength: number }) {
-  // Only the last few sets fit; older ones collapse into an ellipsis.
-  const first = Math.max(0, index - 3)
-  const shown = run.frames.slice(first, index + 1)
+  // One line of sets that scrolls sideways, kept scrolled to the newest set.
+  const listRef = useRef<HTMLOListElement>(null)
+  useEffect(() => { const list = listRef.current; if (list) list.scrollLeft = list.scrollWidth }, [index])
   const status = decided ? (run.accepted ? 'is-accept' : 'is-reject') : ''
-  return <aside className="tape-panel set-panel" aria-label="Current states" aria-live="polite">
-    <header><span>States</span>
-      <span className="stack-panel-meta">Solid ring: reached by reading · dashed: by an ε-move</span>
-      <span className="stack-panel-move">{run.frames[index].consumed === 0 ? 'Start' : `read ${run.frames[index].consumed} of ${inputLength}`}</span></header>
-    <ol className="set-steps">
-      {first > 0 && <li className="set-more" aria-hidden="true">…</li>}
-      {shown.map((frame, offset) => {
-        const at = first + offset
-        return <Fragment key={at}>
-          {frame.symbol != null && <li className="set-symbol">{frame.symbol} →</li>}
-          <li className={`set-chip ${at === index ? `is-current ${status}` : ''}`}>
-            {frame.states.length ? <>{'{'}{frame.states.map((member, position) => <Fragment key={member.id}>{position > 0 && ', '}<span className={member.via === 'eps' ? 'is-eps' : ''}>{labelOf(member.id)}</span></Fragment>)}{'}'}</> : '∅'}
-          </li>
-        </Fragment>
-      })}
+  const consumed = run.frames[index].consumed
+  return <div className="set-panel" aria-label="Current states" aria-live="polite">
+    <p className="set-panel-head"><b>Current states</b> · {consumed === 0 ? 'start' : `read ${consumed} of ${inputLength}`}
+      <span className="set-panel-legend"> · solid ring: reached by reading, dashed: by an ε-move</span></p>
+    <ol className="set-steps" ref={listRef}>
+      {run.frames.slice(0, index + 1).map((frame, at) => <Fragment key={at}>
+        {frame.symbol != null && <li className="set-symbol">{frame.symbol} →</li>}
+        <li className={`set-chip ${at === index ? `is-current ${status}` : ''}`}>
+          {frame.states.length ? <>{'{'}{frame.states.map((member, position) => <Fragment key={member.id}>{position > 0 && ', '}<span className={member.via === 'eps' ? 'is-eps' : ''}>{labelOf(member.id)}</span></Fragment>)}{'}'}</> : '∅'}
+        </li>
+      </Fragment>)}
     </ol>
-  </aside>
+  </div>
 }
 
 /** Floating panel over a PDA canvas: the stack after the current move, top first. */
@@ -1707,8 +1703,6 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
         // Hovering a state raises its outgoing edges (zIndex 5) so they stand out; keep the state itself, and the
         // action toolbar above it, on top of them so its buttons get the click instead of an edge.
         zIndex: node.id === hoveredNodeId || node.id === selectedId ? 10 : undefined }))} edges={routedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)} onNodeMouseLeave={() => setHoveredNodeId(null)} onEdgeClick={onEdgeClick} onEdgeMouseEnter={onEdgeMouseEnter} onEdgeMouseLeave={onEdgeMouseLeave} onNodeClick={onNodeClick} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop} autoPanOnNodeDrag={false} nodeDragThreshold={5} nodeClickDistance={5} onNodesDelete={onNodesDelete} deleteKeyCode={['Backspace', 'Delete']} onPaneClick={onPaneClick} onMove={(_, viewport) => setZoom(viewport.zoom)} zoomOnDoubleClick={false} fitView fitViewOptions={fitViewOptions} minZoom={0.35} maxZoom={2}><Background variant={BackgroundVariant.Lines} gap={28} lineWidth={1} /><Controls showInteractive={false} position="bottom-right" />{minimapOpen && <MiniMap nodeColor={(node) => inkColor(sourceColor(node as AutomataNode))} maskColor="var(--minimap-mask)" position="bottom-left" />}</ReactFlow><button type="button" className={`minimap-toggle ${minimapOpen ? 'is-open' : ''}`} onClick={() => setMinimapOpenSaved(!minimapOpen)} aria-pressed={minimapOpen} title={minimapOpen ? 'Hide the minimap' : 'Show the minimap'} aria-label={minimapOpen ? 'Hide the minimap' : 'Show the minimap'}>{minimapOpen ? <X size={12} aria-hidden="true" /> : <MapIcon size={16} aria-hidden="true" />}</button>{connectingNode ? <div className="connection-hint">Click a target (or source for a loop) · Drag to move · Esc to cancel</div> : nodes.length === 0 ? <div className="canvas-empty-hint">Drag a state in from the sidebar to get started</div> : hintOpen ? <div className="canvas-hint">Click a state to connect · Drag a state to move<button type="button" className="canvas-hint-close" onClick={dismissHint} title="Don't show this again" aria-label="Don't show this hint again"><X size={11} aria-hidden="true" /></button></div> : null}<WorkspaceCat result={testResult} watching={!!animation || setRun?.phase === "run"} />
-        {setRun && setFrame && <SetPanel run={setRun.run} index={setRun.index} decided={setRun.phase === 'path' || !!testResult && setRun.index === setRun.run.frames.length - 1}
-          labelOf={id => nodes.find(node => node.id === id)?.data.label ?? id} inputLength={Array.from(testString).length} />}
         {isPda && <StackPanel step={stackStep} index={stackIndex} total={stackSteps?.length ?? 0} inputLength={Array.from(testString).length} />}
         {isTm && <TapePanel step={tapeStep} index={tapeIndex} total={tapeSteps?.length ?? 0} moves={tapeMoves}
           stateLabel={nodes.find(node => node.id === tapeStep?.stateId)?.data.label ?? ''} />}
@@ -1767,6 +1761,8 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
                   <button className="string-test-instant" type="button" onClick={onRunTestInstantClick} aria-describedby="string-test-status" title="Same check, but skips the animated walk and shows the result right away — useful when an NFA has a lot of branches to try"><Zap size={14} aria-hidden="true" /> Run instantly</button>
                 </div>
               </div>
+              {setRun && setFrame && <SetPanel run={setRun.run} index={setRun.index} decided={setRun.phase === 'path' || !!testResult && setRun.index === setRun.run.frames.length - 1}
+                labelOf={id => nodes.find(node => node.id === id)?.data.label ?? id} inputLength={Array.from(testString).length} />}
               <div id="string-test-status" role="status" className={`string-test-footer ${testResult ? `test-result is-${testResult.status}` : ''}`}>{testResult ? <><strong>{resultLabel(testResult.status)}</strong> · {testResult.message}</> : testHint}</div>
               <ExampleStrings batch={examples} noun="accepted strings" emptyText="No accepted string found within a reasonable length."
                 onGenerate={generateExamples} onUse={example => { setTestString(example); testInputRef.current?.focus() }} />

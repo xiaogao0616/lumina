@@ -811,7 +811,7 @@ button, input, textarea { font: inherit; }
 .tour-dots { display: flex; gap: 6px; }
 .tour-dots span { width: 8px; height: 8px; border: 1.5px solid var(--line); border-radius: 50%; }
 .tour-dots span.is-on { width: 22px; border-radius: 999px; background: var(--accent); }
-@media (max-width: 600px) { .workspace-buttons { gap: 8px; margin-left: 0; } }
+@media (max-width: 600px) { .workspace-buttons { gap: 8px; margin-left: 0; } .workspace-buttons .tool-button { padding: 0 8px; } }
 
 /* NFA set animation: every state in the current set wears a ring. Blue = in the set, green = an
    accepting state in the set, dashed = reached by an ε-move, red flash = a branch that just died. */
@@ -823,14 +823,15 @@ button, input, textarea { font: inherit; }
 @keyframes set-ring-in { 0% { opacity: 0; transform: scale(1.3); } 100% { opacity: 1; transform: scale(1); } }
 .node-dead-flash { position: absolute; inset: -9px; border: 4px solid var(--danger); border-radius: 50%; pointer-events: none; opacity: 0; animation: dead-flash 800ms ease-out; }
 @keyframes dead-flash { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.7); } }
-.set-panel header .stack-panel-meta { font-size: 11px; color: var(--muted); }
-.set-steps { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin: 6px 0 0; padding: 0; overflow: hidden; list-style: none; white-space: nowrap; font: 600 13px var(--font-mono), monospace; }
+.set-panel { min-width: 0; margin: 8px 0 0; }
+.set-panel-head { margin: 0; color: var(--muted); font-size: var(--fs-small); }
+.set-panel-head b { color: var(--text); }
+.set-steps { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; padding: 4px 3px 6px; overflow-x: auto; list-style: none; white-space: nowrap; font: 600 13px var(--font-mono), monospace; scrollbar-width: thin; }
 .set-steps li { flex: 0 0 auto; }
-.set-symbol, .set-more { color: var(--muted); }
+.set-symbol { color: var(--muted); }
 .set-chip { padding: 3px 8px; border: var(--bw) solid var(--line); border-radius: var(--radius-sm); color: var(--muted); }
-.set-chip.is-current { flex: 0 1 auto; min-width: 0; white-space: normal; border-color: var(--dfa); color: var(--text); box-shadow: 0 0 0 2px var(--dfa); }
+.set-chip.is-current { border-color: var(--dfa); color: var(--text); box-shadow: 0 0 0 2px var(--dfa); }
 .set-chip.is-current.is-accept { border-color: var(--success); box-shadow: 0 0 0 2px var(--success); }
 .set-chip.is-current.is-reject { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
 .set-chip .is-eps { text-decoration: underline dashed; text-underline-offset: 3px; }
-@media (max-width: 760px) { .set-panel header .stack-panel-meta { display: none; } }
 @media (prefers-reduced-motion: reduce) { .node-set-ring { animation: none; } }

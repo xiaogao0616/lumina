@@ -63,7 +63,7 @@ const STARTS_TESTS = ['a', 'ab', 'abb', 'aab', '', 'b', 'ba', 'bab']
 const startsWithA = (word: string) => word.startsWith('a')
 
 /** 4. Write one. */
-function StepWrite({ onSolved, solved }: StepProps) {
+function StepWrite({ onSolved, onUnsolved, solved }: StepProps) {
   const [pattern, setPattern] = useState('')
   const clean = pattern.replace(/\s/g, '')
   const valid = clean !== '' && regexToNfa(clean).ok && /^[ab|*()+?]*$/.test(clean)
@@ -71,7 +71,7 @@ function StepWrite({ onSolved, solved }: StepProps) {
   // Every string up to length 7, not just the visible tests, so a regex can't pass by luck.
   const counterexample = useMemo(() => valid ? allWords(['a', 'b'], 7).find(word => regexMatches(clean, word) !== startsWithA(word)) ?? null : null, [clean, valid])
   const passing = valid && counterexample === null
-  useSolvedWhen(passing, solved, onSolved)
+  useSolvedWhen(passing, solved, onSolved, onUnsolved)
   return <>
     <p>Your turn. Write a regex for <b>every string over a and b that starts with a</b>. You can use letters, <code>|</code>, <code>*</code> and parentheses.</p>
     <label className="lesson-input">
