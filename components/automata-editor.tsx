@@ -585,18 +585,22 @@ function SetPanel({ run, index, decided, labelOf, inputLength }: { run: SetRun; 
   const listRef = useRef<HTMLOListElement>(null)
   useEffect(() => { const list = listRef.current; if (list) list.scrollLeft = list.scrollWidth }, [index])
   const status = decided ? (run.accepted ? 'is-accept' : 'is-reject') : ''
+  const setText = (frame: SetRun['frames'][number]) => frame.states.length
+    ? <>{'{'}{frame.states.map((member, position) => <Fragment key={member.id}>{position > 0 && ', '}<span className={member.via === 'eps' ? 'is-eps' : ''}>{labelOf(member.id)}</span></Fragment>)}{'}'}</>
+    : '∅'
   const consumed = run.frames[index].consumed
   return <div className="set-panel" aria-label="Current states" aria-live="polite">
     <p className="set-panel-head"><b>Current states</b> · {consumed === 0 ? 'start' : `read ${consumed} of ${inputLength}`}
       <span className="set-panel-legend"> · solid ring: reached by reading, dashed: by an ε-move</span></p>
-    <ol className="set-steps" ref={listRef}>
-      {run.frames.slice(0, index + 1).map((frame, at) => <Fragment key={at}>
+    {index > 0 && <ol className="set-steps" ref={listRef} aria-label="Earlier sets">
+      {run.frames.slice(0, index).map((frame, at) => <Fragment key={at}>
         {frame.symbol != null && <li className="set-symbol">{frame.symbol} →</li>}
-        <li className={`set-chip ${at === index ? `is-current ${status}` : ''}`}>
-          {frame.states.length ? <>{'{'}{frame.states.map((member, position) => <Fragment key={member.id}>{position > 0 && ', '}<span className={member.via === 'eps' ? 'is-eps' : ''}>{labelOf(member.id)}</span></Fragment>)}{'}'}</> : '∅'}
-        </li>
+        <li className="set-chip">{setText(frame)}</li>
       </Fragment>)}
-    </ol>
+      <li className="set-symbol">{run.frames[index].symbol} →</li>
+    </ol>}
+    {/* The current set gets its own line and wraps, so a set wider than the panel is still readable whole. */}
+    <p className={`set-chip set-current ${status}`}>{setText(run.frames[index])}<span className="set-count"> · {run.frames[index].states.length} state{run.frames[index].states.length === 1 ? '' : 's'}</span></p>
   </div>
 }
 
@@ -1702,7 +1706,7 @@ function AutomataLab({ mode, saveKey, tabTitle, onConvert, actions, peers, exerc
           animatingEps: setKinds.get(node.id)?.eps, animatingTick: animation?.tick ?? setRun?.tick }, selected: node.id === selectedId || node.id === connectingId, draggable: true,
         // Hovering a state raises its outgoing edges (zIndex 5) so they stand out; keep the state itself, and the
         // action toolbar above it, on top of them so its buttons get the click instead of an edge.
-        zIndex: node.id === hoveredNodeId || node.id === selectedId ? 10 : undefined }))} edges={routedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)} onNodeMouseLeave={() => setHoveredNodeId(null)} onEdgeClick={onEdgeClick} onEdgeMouseEnter={onEdgeMouseEnter} onEdgeMouseLeave={onEdgeMouseLeave} onNodeClick={onNodeClick} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop} autoPanOnNodeDrag={false} nodeDragThreshold={5} nodeClickDistance={5} onNodesDelete={onNodesDelete} deleteKeyCode={['Backspace', 'Delete']} onPaneClick={onPaneClick} onMove={(_, viewport) => setZoom(viewport.zoom)} zoomOnDoubleClick={false} fitView fitViewOptions={fitViewOptions} minZoom={0.35} maxZoom={2}><Background variant={BackgroundVariant.Lines} gap={28} lineWidth={1} /><Controls showInteractive={false} position="bottom-right" />{minimapOpen && <MiniMap nodeColor={(node) => inkColor(sourceColor(node as AutomataNode))} maskColor="var(--minimap-mask)" position="bottom-left" />}</ReactFlow><button type="button" className={`minimap-toggle ${minimapOpen ? 'is-open' : ''}`} onClick={() => setMinimapOpenSaved(!minimapOpen)} aria-pressed={minimapOpen} title={minimapOpen ? 'Hide the minimap' : 'Show the minimap'} aria-label={minimapOpen ? 'Hide the minimap' : 'Show the minimap'}>{minimapOpen ? <X size={12} aria-hidden="true" /> : <MapIcon size={16} aria-hidden="true" />}</button>{connectingNode ? <div className="connection-hint">Click a target (or source for a loop) · Drag to move · Esc to cancel</div> : nodes.length === 0 ? <div className="canvas-empty-hint">Drag a state in from the sidebar to get started</div> : hintOpen ? <div className="canvas-hint">Click a state to connect · Drag a state to move<button type="button" className="canvas-hint-close" onClick={dismissHint} title="Don't show this again" aria-label="Don't show this hint again"><X size={11} aria-hidden="true" /></button></div> : null}<WorkspaceCat result={testResult} watching={!!animation || setRun?.phase === "run"} />
+        zIndex: node.id === hoveredNodeId || node.id === selectedId ? 10 : undefined }))} edges={routedEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect} onNodeMouseEnter={(_, node) => setHoveredNodeId(node.id)} onNodeMouseLeave={() => setHoveredNodeId(null)} onEdgeClick={onEdgeClick} onEdgeMouseEnter={onEdgeMouseEnter} onEdgeMouseLeave={onEdgeMouseLeave} onNodeClick={onNodeClick} onNodeDragStart={onNodeDragStart} onNodeDrag={onNodeDrag} onNodeDragStop={onNodeDragStop} autoPanOnNodeDrag={false} nodeDragThreshold={5} nodeClickDistance={5} onNodesDelete={onNodesDelete} deleteKeyCode={['Backspace', 'Delete']} onPaneClick={onPaneClick} onMove={(_, viewport) => setZoom(viewport.zoom)} zoomOnDoubleClick={false} fitView fitViewOptions={fitViewOptions} minZoom={0.15} maxZoom={2}><Background variant={BackgroundVariant.Lines} gap={28} lineWidth={1} /><Controls showInteractive={false} position="bottom-right" />{minimapOpen && <MiniMap nodeColor={(node) => inkColor(sourceColor(node as AutomataNode))} maskColor="var(--minimap-mask)" position="bottom-left" />}</ReactFlow><button type="button" className={`minimap-toggle ${minimapOpen ? 'is-open' : ''}`} onClick={() => setMinimapOpenSaved(!minimapOpen)} aria-pressed={minimapOpen} title={minimapOpen ? 'Hide the minimap' : 'Show the minimap'} aria-label={minimapOpen ? 'Hide the minimap' : 'Show the minimap'}>{minimapOpen ? <X size={12} aria-hidden="true" /> : <MapIcon size={16} aria-hidden="true" />}</button>{connectingNode ? <div className="connection-hint">Click a target (or source for a loop) · Drag to move · Esc to cancel</div> : nodes.length === 0 ? <div className="canvas-empty-hint">Drag a state in from the sidebar to get started</div> : hintOpen ? <div className="canvas-hint">Click a state to connect · Drag a state to move<button type="button" className="canvas-hint-close" onClick={dismissHint} title="Don't show this again" aria-label="Don't show this hint again"><X size={11} aria-hidden="true" /></button></div> : null}<WorkspaceCat result={testResult} watching={!!animation || setRun?.phase === "run"} />
         {isPda && <StackPanel step={stackStep} index={stackIndex} total={stackSteps?.length ?? 0} inputLength={Array.from(testString).length} />}
         {isTm && <TapePanel step={tapeStep} index={tapeIndex} total={tapeSteps?.length ?? 0} moves={tapeMoves}
           stateLabel={nodes.find(node => node.id === tapeStep?.stateId)?.data.label ?? ''} />}

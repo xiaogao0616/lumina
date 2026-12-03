@@ -393,6 +393,9 @@ button, input, textarea { font: inherit; }
 .edge-pulse { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: currentColor; pointer-events: none; animation: edge-pulse 480ms ease-out; }
 @keyframes edge-pulse { 0% { opacity: .9; box-shadow: 0 0 0 0 currentColor; } 100% { opacity: 0; box-shadow: 0 0 16px 6px currentColor; } }
 .react-flow__edge-path { stroke-linecap: round; }
+/* Arrows are reachable with Tab, so show where the focus is. */
+.react-flow__edge:focus-visible { outline: none; }
+.react-flow__edge:focus-visible .react-flow__edge-path { stroke: var(--focus, #2b3bff) !important; stroke-width: 4px !important; opacity: 1 !important; }
 .react-flow__edge-marker { overflow: visible; }
 /* --edge-color is set per edge in JS; the theme decides whether labels are ink-on-tint or colour-on-dark. */
 .edge-label { position: absolute; padding: 4px 8px; border: var(--bw) solid var(--label-border, var(--edge-color)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--edge-raw, var(--edge-color)) var(--label-tint), var(--label-fill)); color: var(--label-text, var(--edge-color)); font: 700 13px var(--font-mono), monospace; line-height: 1; box-shadow: var(--hard-sm); pointer-events: none; white-space: nowrap; }
@@ -830,8 +833,9 @@ button, input, textarea { font: inherit; }
 .set-steps li { flex: 0 0 auto; }
 .set-symbol { color: var(--muted); }
 .set-chip { padding: 3px 8px; border: var(--bw) solid var(--line); border-radius: var(--radius-sm); color: var(--muted); }
-.set-chip.is-current { border-color: var(--dfa); color: var(--text); box-shadow: 0 0 0 2px var(--dfa); }
-.set-chip.is-current.is-accept { border-color: var(--success); box-shadow: 0 0 0 2px var(--success); }
-.set-chip.is-current.is-reject { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+.set-current { display: block; width: fit-content; max-width: 100%; margin: 6px 3px 0; border-color: var(--dfa); color: var(--text); box-shadow: 0 0 0 2px var(--dfa); font: 600 13px var(--font-mono), monospace; overflow-wrap: anywhere; }
+.set-current.is-accept { border-color: var(--success); box-shadow: 0 0 0 2px var(--success); }
+.set-current.is-reject { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger); }
+.set-count { color: var(--muted); font-weight: 500; }
 .set-chip .is-eps { text-decoration: underline dashed; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .node-set-ring { animation: none; } }
