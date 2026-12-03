@@ -72,6 +72,8 @@ export function PumpingGame() {
   const splits = useMemo(() => round ? allSplits(language, round.s, round.p) : [], [language, round])
   const result = round && chosenI !== null ? pumped(round.split, chosenI) : null
   const won = result !== null && !language.contains(result)
+  // Editing s after a round leaves that round on screen until Play, so mark it as belonging to the old s.
+  const stale = !!round && draft.trim() !== round.s
   const everySplitLoses = splits.length > 0 && splits.every(split => split.breaking.length > 0)
   // Languages this browser has beaten the opponent on, so they show a check next time.
   const [wonIds, setWonIds] = useState<string[]>([])
@@ -131,8 +133,9 @@ export function PumpingGame() {
         {error && <p className="pump-error" role="alert"><CircleX size={14} aria-hidden="true" /> {error}</p>}
       </section>
 
-      {round && <section className="pump-card" aria-labelledby="pump-split">
+      {round && <section className={`pump-card ${stale ? 'is-stale' : ''}`} aria-labelledby="pump-split">
         <h2 id="pump-split"><span className="pump-step">3</span> The opponent splits it</h2>
+        {stale && <p className="pump-stale-note" role="status">This round is for s = <code>{round.s}</code>. Press <b>Play</b> to use your new string.</p>}
         <Tape split={round.split} label="s split into x, y and z" />
         <SplitLegend split={round.split} />
         <p className="pump-note">Out of {splits.length} legal splits, the opponent picked the one that’s hardest for you{round.split.breaking.length === 0 ? ': it stays in the language for every i you can pick.' : '.'}</p>
