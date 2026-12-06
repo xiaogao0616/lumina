@@ -61,7 +61,7 @@ test('PDA rules are normalized to the canonical form', () => {
 })
 
 test('a CFG spec is checked by the grammar parser', () => {
-  assert.deepEqual(specToResult({ type: 'cfg', title: 'aⁿbⁿ', grammar: 'S → aSb | ε' }, 'auto'), { ok: true, mode: 'cfg', grammar: 'S → aSb | ε', title: 'aⁿbⁿ', explanation: '' })
+  assert.deepEqual(specToResult({ type: 'cfg', title: 'aⁿbⁿ', grammar: 'S → aSb | ε' }, 'auto'), { ok: true, mode: 'cfg', grammar: 'S → aSb | ε', title: 'aⁿbⁿ', explanation: '', examples: { accept: [], reject: [] } })
   assert.equal(specToResult({ type: 'cfg', grammar: 'oops' }, 'auto').ok, false)
 })
 
@@ -140,4 +140,42 @@ test('a generated machine over the state limit is rejected with a message the mo
   const tooBig = specToResult(spec(AI_MAX_STATES + 1), 'tm')
   assert.equal(tooBig.ok, false)
   assert.match(tooBig.message, new RegExp(`${AI_MAX_STATES + 1} states; the limit is ${AI_MAX_STATES}`))
+})
+
+test('checkExamples catches a generated TM that misses a rule', () => {
+  const { specToResult: toResult, checkExamples: check } = loadTs('ai-automaton.ts')
+  // aⁿbᵐ with n < m: cross off an a and a b per round. The broken version forgets q0 reading Y
+  // (all a's used up), so every string with an a is rejected.
+  const rules = [
+    { from: 'q0', to: 'q1', symbols: ['a→X,R'] }, { from: 'q0', to: 'q3', symbols: ['b→Y,R'] },
+    { from: 'q1', to: 'q1', symbols: ['a→a,R', 'Y→Y,R'] }, { from: 'q1', to: 'q2', symbols: ['b→Y,L'] },
+    { from: 'q2', to: 'q2', symbols: ['a→a,L', 'Y→Y,L'] }, { from: 'q2', to: 'q0', symbols: ['X→X,R'] },
+    { from: 'q3', to: 'q3', symbols: ['Y→Y,R'] }, { from: 'q3', to: 'q4', symbols: ['b→b,R', '_→_,R'] },
+    { from: 'q4', to: 'q4', symbols: ['b→b,R'] }, { from: 'q4', to: 'acc', symbols: ['_→_,R'] },
+  ]
+  const spec = fixed => ({
+    type: 'tm', title: 'a^n b^m (n < m)', alphabet: ['a', 'b'],
+    states: ['q0', 'q1', 'q2', 'q3', 'q4'].map(name => ({ name, start: name === 'q0' })).concat([{ name: 'acc', accept: true }]),
+    // The fix: once the a's are used up, q0 skips the Y's and needs one more b.
+    transitions: fixed ? [...rules, { from: 'q0', to: 'q0', symbols: ['Y→Y,R'] }] : rules,
+    examples: { accept: ['b', 'abb', 'aaabbbb'], reject: ['', 'a', 'ab', 'aabb', 'ba'] },
+  })
+  const broken = toResult(spec(false), 'tm')
+  assert.ok(broken.ok)
+  const mistakes = check(broken)
+  assert.ok(mistakes.some(line => line.startsWith('"aaabbbb" should be accepted')), mistakes.join('\n'))
+  assert.ok(mistakes.some(line => line.startsWith('"abb" should be accepted')))
+  const fixed = toResult(spec(true), 'tm')
+  assert.ok(fixed.ok)
+  assert.deepEqual(check(fixed), [])
+})
+
+test('checkExamples works for DFAs and grammars, and skips strings outside the alphabet', () => {
+  const { specToResult: toResult, checkExamples: check } = loadTs('ai-automaton.ts')
+  const dfa = toResult({ type: 'dfa', alphabet: ['a', 'b'], states: [{ name: 'q0', start: true }, { name: 'q1', accept: true }],
+    transitions: [{ from: 'q0', to: 'q1', symbols: ['a'] }, { from: 'q1', to: 'q1', symbols: ['a', 'b'] }],
+    examples: { accept: ['a', 'ab', 'c'], reject: ['ε', 'b', 'aa'] } }, 'dfa')
+  assert.deepEqual(check(dfa), ['"aa" should be rejected, but your answer accepts it'])
+  const cfg = toResult({ type: 'cfg', grammar: 'S → aSb | ε', examples: { accept: ['', 'ab', 'aab'], reject: ['ba'] } }, 'cfg')
+  assert.deepEqual(check(cfg), ['"aab" should be accepted, but your answer rejects it'])
 })
