@@ -1908,9 +1908,10 @@ function AutomataWorkspace({ bootstrapMode }: { bootstrapMode: TabMode }) {
     if (path !== location.pathname) history.replaceState(history.state, '', path + location.search + location.hash)
   }, [shownMode])
   // AI results arrive in the background, so they join the strip without taking focus from the tab in use.
-  const openAiResult: OpenAiResult = useCallback((tabMode, { graph, grammar, title }) => {
+  const openAiResult: OpenAiResult = useCallback((tabMode, { graph, grammar, title, testString }) => {
     const id = crypto.randomUUID()
-    const saved = tabMode === 'cfg' ? { version: 1, mode: 'cfg', grammar: grammar ?? '', testString: '' } : graphToSavedEditor(tabMode, graph!)
+    const base = tabMode === 'cfg' ? { version: 1, mode: 'cfg', grammar: grammar ?? '', testString: '' } : graphToSavedEditor(tabMode, graph!)
+    const saved = testString === undefined ? base : { ...base, testString }
     try { localStorage.setItem(tabStorageKey(tabMode, id), JSON.stringify(saved)) } catch { /* the tab still opens, just unsaved */ }
     setIndex(current => current && { ...current, tabs: [...current.tabs, { id, mode: tabMode, title }] })
   }, [])

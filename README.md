@@ -12,7 +12,7 @@ Draw DFAs, NFAs, pushdown automata and Turing machines, write context-free gramm
 ![React](https://img.shields.io/badge/React_19-20232a?logo=react&logoColor=61dafb)
 ![React Flow](https://img.shields.io/badge/React_Flow-ff0072?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-170_passing-34d399)
+![Tests](https://img.shields.io/badge/tests-172_passing-34d399)
 ![No backend](https://img.shields.io/badge/backend-none-67e8f9)
 ![License: MIT](https://img.shields.io/badge/license-MIT-a78bfa)
 
@@ -145,7 +145,7 @@ npm run dev          # http://localhost:3000
 ```
 
 ```bash
-npm test             # 170 tests with node --test
+npm test             # 172 tests with node --test
 npm run typecheck    # route types + tsc --noEmit
 npm run build        # static export into out/
 ```

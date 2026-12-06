@@ -1,9 +1,10 @@
 import { SOURCE_COLORS, type AutomatonGraph, type AutomatonMode, type AutomatonState, type TabMode } from './automaton-graph'
-import { parseGrammar } from './cfg'
+import { simulateAutomaton } from './automata-simulator'
+import { parseGrammar, testMembership } from './cfg'
 import { graphToSavedEditor, readSavedEditor } from './editor-storage'
 import { layoutPoint } from './nfa-to-dfa'
-import { formatPdaRule, parsePdaRule } from './pda'
-import { BLANK, formatTmRule, normalizeTapeSymbol, parseTmRule } from './turing'
+import { formatPdaRule, parsePdaRule, runPda } from './pda'
+import { BLANK, formatTmRule, normalizeTapeSymbol, parseTmRule, runTmGraph } from './turing'
 
 /**
  * Building a DFA/NFA/PDA/TM/CFG from a sentence ("strings over {a,b} ending in ab") or a photo of a
@@ -24,12 +25,16 @@ export type AiSpec = {
   transitions?: { from: string; to: string; symbols: string[] }[]
   grammar?: string
   explanation?: string
+  examples?: { accept?: string[]; reject?: string[] }
   error?: string
 }
 
+/** Strings the model says its own answer must accept and reject; the app runs them to catch a wrong machine. */
+export type AiExamples = { accept: string[]; reject: string[] }
+
 export type AiResult =
-  | { ok: true; mode: AutomatonMode; graph: AutomatonGraph; title: string; explanation: string }
-  | { ok: true; mode: 'cfg'; grammar: string; title: string; explanation: string }
+  | { ok: true; mode: AutomatonMode; graph: AutomatonGraph; title: string; explanation: string; examples: AiExamples }
+  | { ok: true; mode: 'cfg'; grammar: string; title: string; explanation: string; examples: AiExamples }
   | { ok: false; message: string }
 
 const EPSILON = 'ε'
@@ -53,6 +58,7 @@ Shape:
   "transitions": [{ "from": "q0", "to": "q1", "symbols": ["a"] }, ...],
   "grammar": "S → aSb | ε",           // only for type "cfg", one rule per line
   "explanation": one or two sentences on how it works, in the language the user wrote in,
+  "examples": { "accept": ["ab", ...], "reject": ["", "ba", ...] },  // 4 to 6 short strings each over the alphabet that the language contains / does not contain; "" is the empty string. Work them out from the language itself, not from your machine. They are run against your answer.
   "error": only if you cannot do it: say why, in the user's language
 }
 
@@ -64,6 +70,7 @@ Rules:
 - TM: a single-tape deterministic Turing machine as in Sipser. Each entry in "symbols" is a rule "a→b,R": read a, write b, move L or R (no staying put). "_" is the blank. The tape is infinite to the right only, the input starts at the left end with the head on its first symbol, and moving left from the first cell stays put. Entering an "accept": true state halts and accepts. A missing rule halts and rejects, so leave the reject state out. At most one rule per state and read symbol. Tape-only marker symbols like x or y are fine in rules. Mark visited cells instead of shifting the input when you can.
 - CFG: nonterminals are single uppercase letters A–Z, the first rule's left side is the start symbol, terminals are any other single characters, ε is the empty string. Leave states and transitions out.
 - Keep machines small and correct: prefer the minimal DFA, use at most ${AI_MAX_STATES} states, and name states q0, q1, ... unless names are given.
+- Before answering, trace your machine by hand on every example and fix it if any comes out wrong. For a TM, check what happens once all the input is used up or marked (a missing rule there is the most common mistake).
 - When reading a photo: copy the drawing faithfully (its state names, start arrow, double circles for accepting states, every edge label) instead of fixing or redesigning it. An unlabelled arrow into a state marks the start state.`
 }
 
@@ -206,7 +213,7 @@ export function specToResult(raw: unknown, target: AiTarget): AiResult {
     const grammar = typeof raw.grammar === 'string' ? raw.grammar.trim() : ''
     const parsed = parseGrammar(grammar)
     if (!parsed.ok) return { ok: false, message: `The grammar did not parse: ${parsed.message}` }
-    return { ok: true, mode: 'cfg', grammar, title, explanation }
+    return { ok: true, mode: 'cfg', grammar, title, explanation, examples: readExamples(raw.examples) }
   }
 
   const rawStates = Array.isArray(raw.states) ? raw.states : []
@@ -299,7 +306,59 @@ export function specToResult(raw: unknown, target: AiTarget): AiResult {
   } catch {
     return { ok: false, message: 'The model returned a machine the editor cannot load.' }
   }
-  return { ok: true, mode: type, graph, title, explanation }
+  return { ok: true, mode: type, graph, title, explanation, examples: readExamples(raw.examples) }
+}
+
+function readExamples(raw: unknown): AiExamples {
+  const list = (value: unknown) => Array.isArray(value)
+    ? [...new Set(value.filter((item): item is string => typeof item === 'string').map(item => item === 'ε' ? '' : item))].slice(0, 12)
+    : []
+  return record(raw) ? { accept: list(raw.accept), reject: list(raw.reject) } : { accept: [], reject: [] }
+}
+
+/** Whether a generated machine or grammar accepts a string; null when that can't be decided here. */
+function accepts(result: Extract<AiResult, { ok: true }>, input: string): boolean | null {
+  if (result.mode === 'cfg') {
+    const parsed = parseGrammar(result.grammar)
+    return parsed.ok ? testMembership(parsed.grammar, input).status === 'accepted' : null
+  }
+  const { graph } = result
+  const states = graph.states.map(state => ({ id: state.id, label: state.label, start: state.kind === 'start',
+    accepting: state.kind === 'accept' || !!state.accepting }))
+  if (result.mode === 'tm') {
+    const run = runTmGraph(graph, input, { maxSteps: 20000, recordSteps: 0 })
+    return run.status === 'accepted' ? true : run.status === 'undecided' || run.status === 'error' ? null : false
+  }
+  if (result.mode === 'pda') {
+    const run = runPda(states, graph.transitions, input)
+    return run.status === 'accepted' ? true : run.status === 'rejected' ? false : null
+  }
+  const run = simulateAutomaton(states, graph.transitions, input)
+  return run.status === 'error' ? null : run.status === 'accepted'
+}
+
+/**
+ * Runs the model's own examples through what it built. Each entry describes one string the answer gets
+ * wrong; examples with characters outside the alphabet are skipped, since they test nothing.
+ */
+export function checkExamples(result: Extract<AiResult, { ok: true }>): string[] {
+  const alphabet = result.mode === 'cfg' ? null : new Set(result.graph.symbols)
+  const usable = (input: string) => !alphabet || Array.from(input).every(char => alphabet.has(char))
+  const show = (input: string) => input ? `"${input}"` : 'the empty string'
+  const mistakes: string[] = []
+  for (const [list, wanted] of [[result.examples.accept, true], [result.examples.reject, false]] as const) {
+    for (const input of list) {
+      if (!usable(input)) continue
+      const got = accepts(result, input)
+      if (got !== null && got !== wanted) mistakes.push(`${show(input)} should be ${wanted ? 'accepted' : 'rejected'}, but your answer ${wanted ? 'rejects' : 'accepts'} it`)
+    }
+  }
+  return mistakes
+}
+
+/** A follow-up showing the model which of its own examples its answer gets wrong. */
+export function examplesRepairPrompt(original: string, reply: string, mistakes: string[]): string {
+  return `${original}\n\nI ran your examples on the answer you built, and it gets these wrong:\n${mistakes.map(line => `- ${line}`).join('\n')}\n\nHere is your previous answer:\n${reply.slice(0, 12000)}\n\nTrace the machine (or grammar) on those strings, find the missing or wrong part and fix it. If an example itself was wrong for the language, fix the example instead. Reply again with the complete corrected JSON object only.`
 }
 
 // --- Providers, all called straight from the browser with the user's own key. Gemini (free tier

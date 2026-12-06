@@ -6,6 +6,8 @@ import type { AutomatonGraph, TabMode } from '../lib/automaton-graph'
 import {
   AI_SETTINGS_KEY,
   callModel,
+  checkExamples,
+  examplesRepairPrompt,
   repairPrompt,
   defaultBaseUrls,
   defaultModels,
@@ -21,7 +23,7 @@ import {
 } from '../lib/ai-automaton'
 import './ai-builder.css'
 
-export type OpenAiResult = (mode: TabMode, result: { graph?: AutomatonGraph; grammar?: string; title: string }) => void
+export type OpenAiResult = (mode: TabMode, result: { graph?: AutomatonGraph; grammar?: string; title: string; testString?: string }) => void
 
 /** Shrink a photo before sending it: phone pictures are far larger than a model needs to read a diagram. */
 async function readImage(file: File): Promise<{ image: AiImage; preview: string }> {
@@ -202,8 +204,22 @@ export function useAiBuilder(onResult: OpenAiResult) {
         // One more round when the answer is broken JSON or fails the checks: show the model its mistake.
         if (!result.ok) result = attempt(await callModel(settings, systemPrompt(), repairPrompt(prompt, reply, result.message), image, job.controller.signal))
         if (!result.ok) return fail(result.message)
-        setJobs(current => current.filter(item => item.id !== job.id))
-        onResult(result.mode, result.mode === 'cfg' ? { grammar: result.grammar, title: result.title } : { graph: result.graph, title: result.title })
+        // Run the model's own examples through what it built (not for a photo, which is copied as drawn).
+        // A wrong answer gets one more round with the failing strings; if that's still wrong, the tab
+        // opens anyway with a failing string in the test box, and the chip stays to say so.
+        let mistakes = request.source === 'photo' ? [] : checkExamples(result)
+        if (mistakes.length) {
+          const second = attempt(await callModel(settings, systemPrompt(), examplesRepairPrompt(prompt, reply, mistakes), image, job.controller.signal))
+          if (second.ok) {
+            const again = checkExamples(second)
+            if (again.length < mistakes.length || !again.length) { result = second; mistakes = again }
+          }
+        }
+        if (!result.ok) return
+        const failing = mistakes.length ? mistakes[0].match(/^"(.*)"/)?.[1] ?? '' : undefined
+        onResult(result.mode, result.mode === 'cfg' ? { grammar: result.grammar, title: result.title, testString: failing } : { graph: result.graph, title: result.title, testString: failing })
+        if (!mistakes.length) { setJobs(current => current.filter(item => item.id !== job.id)); return }
+        fail(`Opened “${result.title}”, but check it: it still gets ${mistakes.length === 1 ? 'one of its own examples' : `${mistakes.length} of its own examples`} wrong (${mistakes.slice(0, 3).join('; ')}). Fix it by hand, or try Generate again.`)
       } catch (caught) {
         if (!job.controller.signal.aborted) fail(describeFailure(caught))
       }
